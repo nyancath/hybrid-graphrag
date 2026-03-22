@@ -71,5 +71,3 @@ htmlcov/
 
 # Custom Scripts
 debug_data.py
-download_hotpotqa.py
-convert_hotpotqa.py
