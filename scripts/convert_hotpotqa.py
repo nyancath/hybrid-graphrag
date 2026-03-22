@@ -1,7 +1,7 @@
 import json
 
 print("Loading dataset...")
-with open('dataset/hotpotqa.json', 'r', encoding='utf-8') as f:
+with open('../data/hotpotqa.json', 'r', encoding='utf-8') as f:
     data = json.load(f)
 
 print(f"Loaded {len(data)} samples")
@@ -40,15 +40,15 @@ for item in data:
 
 # Backup original
 print("Backing up original...")
-with open('dataset/hotpotqa_original.json', 'w', encoding='utf-8') as f:
+with open('../data/hotpotqa_original.json', 'w', encoding='utf-8') as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
 
 # Save converted
 print("Saving converted format...")
-with open('dataset/hotpotqa.json', 'w', encoding='utf-8') as f:
+with open('../data/hotpotqa.json', 'w', encoding='utf-8') as f:
     json.dump(converted_data, f, indent=2, ensure_ascii=False)
 
 print("✓ Conversion complete!")
 print(f"  - Converted {len(converted_data)} samples")
-print(f"  - Original backed up to: dataset/hotpotqa_original.json")
-print(f"  - New format saved to: dataset/hotpotqa.json")
+print(f"  - Original backed up to: ../data/hotpotqa_original.json")
+print(f"  - New format saved to: ../data/hotpotqa.json")

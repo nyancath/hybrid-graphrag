@@ -23,10 +23,10 @@ for i, item in enumerate(dataset):
     })
 
 # Create dataset directory
-os.makedirs("dataset", exist_ok=True)
+os.makedirs("../data", exist_ok=True)
 
 # Save as JSON
-output_file = "dataset/hotpotqa.json"
+output_file = "../data/hotpotqa.json"
 with open(output_file, 'w', encoding='utf-8') as f:
     json.dump(hotpotqa_data, f, indent=2, ensure_ascii=False)
 
