@@ -1,10 +1,40 @@
+"""
+HotpotQA Dataset Downloader
+
+This script downloads the HotpotQA dataset from HuggingFace and prepares it
+for use in the graph construction pipeline.
+
+Dataset Details:
+    - Source: HuggingFace Datasets (hotpotqa/hotpot_qa)
+    - Samples: 1000 (configurable on line 8)
+    - Format: Each sample contains:
+        * question
+        * answer
+        * type ("comparison" (comparing two entities) or "bridge" (finding intermediate entity to reach an answer))
+        * level (difficulty to find supporting facts, provided context)
+        * supporting_facts
+        * context
+        
+
+Output:
+    - File: ../data/hotpotqa.json
+    - Format: JSON list of dictionaries
+    - Structure: TERAG-compatible format
+
+Usage:
+    python download_hotpotqa.py
+
+To download more/fewer samples:
+    Modify line 38: split="train[:1000]" -> split="train[:5000]"
+"""
+
 from datasets import load_dataset
 import json
 import os
 
 print("Downloading HotpotQA dataset from HuggingFace...")
 
-# Load HotpotQA distractor setting (with 10 paragraphs per question)
+# Load HotpotQA distractor setting (with 10 paragraphs per question, 2 good 8 bad)
 dataset = load_dataset("hotpotqa/hotpot_qa", "distractor", split="train[:1000]")
 
 print(f"Downloaded {len(dataset)} samples")

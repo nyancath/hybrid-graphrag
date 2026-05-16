@@ -1,3 +1,49 @@
+"""
+HotpotQA Format Converter
+
+This script converts the downloaded HotpotQA dataset from HuggingFace's
+native format to the format expected by the TERAG graph construction pipeline.
+
+Format Conversion:
+    The HuggingFace dataset uses a dict structure for some fields:
+    
+    Before (HuggingFace format):
+        supporting_facts: {
+            "title": ["Doc1", "Doc2"],
+            "sent_id": [0, 1]
+        }
+        context: {
+            "title": ["Doc1", "Doc2", ...],
+            "sentences": [[sent1, sent2], [sent3], ...]
+        }
+    
+    After (TERAG format):
+        supporting_facts: [
+            ["Doc1", 0],
+            ["Doc2", 1]
+        ]
+        context: [
+            ["Doc1", [sent1, sent2]],
+            ["Doc2", [sent3]],
+            ...
+        ]
+
+Usage:
+    # Must run after download_hotpotqa.py
+    python convert_hotpotqa.py
+
+Input:
+    - ../data/hotpotqa.json (from download_hotpotqa.py)
+
+Output:
+    - ../data/hotpotqa.json (TERAG-compatible format)
+
+Why This Is Needed:
+    The TERAG pipeline expects supporting_facts and context as lists of pairs,
+    not as separate dict fields. Without this conversion, the pipeline will
+    fail during concept extraction.
+"""
+
 import json
 
 print("Loading dataset...")
@@ -38,17 +84,11 @@ for item in data:
     
     converted_data.append(converted_item)
 
-# Backup original
-print("Backing up original...")
-with open('../data/hotpotqa_original.json', 'w', encoding='utf-8') as f:
-    json.dump(data, f, indent=2, ensure_ascii=False)
-
 # Save converted
 print("Saving converted format...")
 with open('../data/hotpotqa.json', 'w', encoding='utf-8') as f:
     json.dump(converted_data, f, indent=2, ensure_ascii=False)
 
-print("✓ Conversion complete!")
+print("Conversion complete!")
 print(f"  - Converted {len(converted_data)} samples")
-print(f"  - Original backed up to: ../data/hotpotqa_original.json")
 print(f"  - New format saved to: ../data/hotpotqa.json")

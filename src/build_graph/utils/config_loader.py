@@ -11,23 +11,80 @@ from dataclasses import dataclass
 
 @dataclass
 class APIConfig:
-    """API configuration."""
+    """
+    API configuration for LLM providers.
+    
+    Controls which LLM service to use and how to connect to it.
+    
+    Attributes:
+        provider: Which API to use ("ollama" for local, "openai" for cloud)
+        
+        Ollama (Local LLM):
+            ollama_base_url: Where Ollama server is running (usually localhost:11434)
+            ollama_extraction_model: Model for concept extraction (e.g., llama3.1:8b-instruct-q4_K_M)
+            ollama_api_key: Not needed for Ollama (set to empty string)
+        
+        OpenAI (Cloud API):
+            openai_base_url: OpenAI API endpoint
+            openai_extraction_model: Model for extraction (e.g., gpt-4o-mini)
+            openai_api_key: Your OpenAI API key
+        
+        timeout: How long to wait for API response (seconds)
+        max_retries: How many times to retry failed requests
+    """
     provider: str = "ollama"
     ollama_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434/v1"
     ollama_extraction_model: str = "llama3.1:8b-instruct-q4_K_M"
-    ollama_generation_model: str = "llama3.1:8b-instruct-q4_K_M"
+    ollama_generation_model: str = "llama3.1:8b-instruct-q4_K_M"  # Not used in graph construction
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"
     openai_extraction_model: str = "gpt-4o-mini"
-    openai_generation_model: str = "gpt-4o"
+    openai_generation_model: str = "gpt-4o"  # Not used in graph construction
     timeout: int = 260
     max_retries: int = 5
 
 
 @dataclass
 class ExtractionConfig:
-    """Concept extraction configuration."""
+    """
+    Configuration for concept extraction (Step 1).
+    
+    Controls how the LLM extracts entities and concepts from text passages.
+    
+    Text Processing:
+        text_chunk_size: Maximum tokens per chunk (4096 = ~14,000 chars)
+        chunk_overlap: Tokens overlapping between chunks (prevents splitting entities)
+        remove_doc_spaces: Clean up extra whitespace
+    
+    Batch Processing (Performance):
+        batch_size: Total documents to process
+        optimized_batching: Use smart batching
+        optimized_batch_size: Documents per API call
+        max_workers: Parallel API calls 
+        sleep_interval: Pause between batches to avoid rate limits
+        batch_rest_frequency: Take longer break after N batches
+    
+    Model Parameters:
+        max_new_tokens: Maximum length of LLM response
+        temperature: Randomness (0.1 = consistent, 0.7 = creative)
+    
+    Concept Filtering:
+        normalize_concept_names: Lowercase and clean concept names
+        filter_low_quality: Remove single-character or generic concepts
+        min_concept_frequency: Minimum times concept must appear to keep it
+    
+    Extraction Mode:
+        extraction_mode: What to extract ("passage_entity_document_concept")
+            - passage: Individual text segments
+            - entity: Named entities (people, places, organizations)
+            - document: Document-level themes
+            - concept: High-level abstract concepts
+    
+    Output:
+        record_usage: Track token usage for cost estimation
+        save_intermediate_results: Save intermediate files for debugging
+    """
     text_chunk_size: int = 4096
     chunk_overlap: int = 150
     remove_doc_spaces: bool = True
@@ -52,7 +109,51 @@ class ExtractionConfig:
 
 @dataclass
 class GraphConfig:
-    """Graph construction configuration."""
+    """
+    Configuration for graph construction (Step 2).
+    
+    Controls how extracted concepts are assembled into a knowledge graph.
+    
+    Node Types:
+        create_passage_nodes: Create nodes for text passages (True = keep passages in graph)
+        create_concept_nodes: Create nodes for concepts (True = must enable)
+    
+    Edge Types:
+        create_has_passage_edges: Connect concepts to their source passages
+            - Direction: concept -> passage (directional)
+            - Meaning: "This concept appears in this passage"
+        
+        create_cooccur_edges: Connect concepts that appear together
+            - Direction: concept <-> concept (bidirectional)
+            - Meaning: "These concepts co-occur in the same passage"
+            - Used for: Finding related concepts, reasoning paths
+    
+    Co-occurrence Settings:
+        max_concepts_per_passage: Limit concepts per passage to avoid explosion
+        cooccur_bidirectional: Create edges in both directions (recommended: True)
+    
+    Clustering (Advanced):
+        enable_clustering: Group similar concepts (experimental, usually False)
+        clustering_method: Algorithm for clustering ("fast" or "hierarchical")
+    
+    Output:
+        output_format: File format ("graphml" for NetworkX compatibility)
+        include_node_attributes: Store metadata (text, titles) in nodes
+        include_edge_attributes: Store weights, types in edges
+    
+    Graph Structure Example:
+        [Passage: "Baltimore Orioles play in MLB"]
+        
+        Nodes:
+            - passage_0 (type: passage, text: "Baltimore Orioles...")
+            - concept_Baltimore_Orioles (type: concept)
+            - concept_MLB (type: concept)
+        
+        Edges:
+            - concept_Baltimore_Orioles → passage_0 (has_passage)
+            - concept_MLB → passage_0 (has_passage)
+            - concept_Baltimore_Orioles ↔ concept_MLB (co_occur)
+    """
     create_passage_nodes: bool = True
     create_concept_nodes: bool = True
     create_has_passage_edges: bool = True
@@ -68,7 +169,16 @@ class GraphConfig:
 
 @dataclass
 class GeneralConfig:
-    """General configuration."""
+    """
+    General settings for the pipeline.
+    
+    Attributes:
+        output_dir: Where to save results (default: "output")
+        log_dir: Where to save logs (default: "logs")
+        debug_mode: Enable detailed debugging output
+        verbose: Show progress messages
+        random_seed: For reproducibility (fixes random number generation)
+    """
     output_dir: str = "output"
     log_dir: str = "logs"
     debug_mode: bool = False
@@ -78,8 +188,28 @@ class GeneralConfig:
 
 class ConfigLoader:
     """
-    Configuration loader for TERAG framework (Graph Construction Only).
-    Loads configuration from YAML files and provides typed access.
+    Configuration loader for the graph construction pipeline.
+    
+    Automatically locates config.yaml in the project root and loads all settings
+    into typed dataclass objects for easy access.
+    
+    Path Resolution:
+        This file: root/src/build_graph/graph/utils/config_loader.py
+        Config file: root/config/config.yaml
+        
+        Uses __file__ to calculate relative path (works from any working directory)
+    
+    Usage:
+        # Auto-detect config location
+        config = ConfigLoader()
+        
+        # Or specify path explicitly
+        config = ConfigLoader("path/to/config.yaml")
+        
+        # Access settings
+        model = config.get_extraction_model()  # Returns appropriate model based on provider
+        batch_size = config.extraction.optimized_batch_size
+        create_edges = config.graph.create_cooccur_edges
     """
     
     def __init__(self, config_path: Optional[str] = None):
@@ -87,17 +217,21 @@ class ConfigLoader:
         Initialize configuration loader.
         
         Args:
-            config_path: Path to configuration YAML file.
-                        If None, auto-detects from project structure.
+            config_path: Path to config.yaml file. If None, auto-detects from
+                        project structure by navigating up from this file's location.
+        
+        Raises:
+            FileNotFoundError: If config.yaml cannot be found
         """
         if config_path is None:
             # Get absolute path to this file
             current_file = Path(__file__).resolve()
             
             # Navigate up to project root
-            # From: root\src\build_graph\graph\utils\config_loader.py
-            # To:   root\
-            project_root = current_file.parent.parent.parent.parent.parent
+            # From: root/src/build_graph/graph/utils/config_loader.py
+            # To:   root/
+            # Steps: utils -> graph -> build_graph -> src -> root
+            project_root = current_file.parent.parent.parent.parent
             
             # Build path to config
             config_path = str(project_root / "config" / "config.yaml")
@@ -105,35 +239,24 @@ class ConfigLoader:
             if not Path(config_path).exists():
                 raise FileNotFoundError(
                     f"Configuration file not found at: {config_path}\n"
-                    f"Project root detected as: {project_root}\n"
-                    f"Current file location: {current_file}\n\n"
-                    f"Expected structure:\n"
-                    f"{project_root}\n"
-                    f"├── config/\n"
-                    f"│   └── config.yaml\n"
-                    f"└── src/\n"
-                    f"    └── build_graph/\n"
-                    f"        └── graph/\n"
-                    f"            └── utils/\n"
-                    f"                └── config_loader.py"
                 )
         
         self.config_path = Path(config_path)
         if not self.config_path.exists():
             raise FileNotFoundError(f"Configuration file not found: {config_path}")
         
-        # Load raw configuration
+        # Load raw YAML configuration
         with open(self.config_path, "r", encoding="utf-8") as f:
             self.raw_config: Dict[str, Any] = yaml.safe_load(f)
         
-        # Parse into structured config objects (graph construction only)
+        # Parse into typed dataclass objects
         self.api = self._load_api_config()
         self.extraction = self._load_extraction_config()
         self.graph = self._load_graph_config()
         self.general = self._load_general_config()
     
     def _load_api_config(self) -> APIConfig:
-        """Load API configuration."""
+        """Load API configuration from YAML."""
         api_data = self.raw_config.get("api", {})
         provider = api_data.get("provider", "ollama")
         
@@ -155,7 +278,7 @@ class ConfigLoader:
         )
     
     def _load_extraction_config(self) -> ExtractionConfig:
-        """Load extraction configuration."""
+        """Load extraction configuration from YAML."""
         data = self.raw_config.get("extraction", {})
         return ExtractionConfig(
             text_chunk_size=data.get("text_chunk_size", 4096),
@@ -181,7 +304,7 @@ class ConfigLoader:
         )
     
     def _load_graph_config(self) -> GraphConfig:
-        """Load graph configuration."""
+        """Load graph configuration from YAML."""
         data = self.raw_config.get("graph", {})
         return GraphConfig(
             create_passage_nodes=data.get("create_passage_nodes", True),
@@ -198,7 +321,7 @@ class ConfigLoader:
         )
     
     def _load_general_config(self) -> GeneralConfig:
-        """Load general configuration."""
+        """Load general configuration from YAML."""
         data = self.raw_config.get("general", {})
         return GeneralConfig(
             output_dir=data.get("output_dir", "output"),
@@ -208,8 +331,16 @@ class ConfigLoader:
             random_seed=data.get("random_seed", 42),
         )
     
+    # Convenience methods for getting provider-specific settings
+    
     def get_extraction_model(self) -> str:
-        """Get the extraction model name based on provider."""
+        """
+        Get the extraction model name based on current provider.
+        
+        Returns:
+            Model name string (e.g., "llama3.1:8b-instruct-q4_K_M" for Ollama,
+                               or "gpt-4o-mini" for OpenAI)
+        """
         if self.api.provider == "ollama":
             return self.api.ollama_extraction_model
         elif self.api.provider == "openai":
@@ -218,7 +349,7 @@ class ConfigLoader:
             raise ValueError(f"Unknown API provider: {self.api.provider}")
     
     def get_generation_model(self) -> str:
-        """Get the generation model name based on provider."""
+        """Get the generation model (not used in graph construction)."""
         if self.api.provider == "ollama":
             return self.api.ollama_generation_model
         elif self.api.provider == "openai":
@@ -227,16 +358,27 @@ class ConfigLoader:
             raise ValueError(f"Unknown API provider: {self.api.provider}")
     
     def get_api_key(self) -> str:
-        """Get the API key based on provider."""
+        """
+        Get the API key based on current provider.
+        
+        Returns:
+            API key string (empty for Ollama, your key for OpenAI)
+        """
         if self.api.provider == "ollama":
-            return self.api.ollama_api_key
+            return self.api.ollama_api_key  # Empty string
         elif self.api.provider == "openai":
             return self.api.openai_api_key
         else:
             raise ValueError(f"Unknown API provider: {self.api.provider}")
     
     def get_base_url(self) -> str:
-        """Get the base URL based on provider."""
+        """
+        Get the API base URL based on current provider.
+        
+        Returns:
+            Base URL string (e.g., "http://localhost:11434/v1" for Ollama,
+                            or "https://api.openai.com/v1" for OpenAI)
+        """
         if self.api.provider == "ollama":
             return self.api.ollama_base_url
         elif self.api.provider == "openai":
