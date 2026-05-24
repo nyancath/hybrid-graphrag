@@ -14,7 +14,7 @@ Directory structure produced:
             supporting_facts_lookup.json       # {question_id: [[title, sent_idx], ...]}
 
 Environment variables (.env):
-    DATA_DIR=C:/THESIS/src/data
+    DATA_DIR=root/src/data
 
 Usage:
     python hotpotqa_loader.py
