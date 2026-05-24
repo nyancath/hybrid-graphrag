@@ -10,29 +10,24 @@ Directory structure produced:
             hotpot_dev_distractor.json         # raw download, never modified
         processed/
             questions_200.json                 # first 200 questions for hyperparameter tuning
-            questions_full.json                # all 7410 questions for final evaluation
+            questions_full.json                # all 7405 questions for final evaluation
             supporting_facts_lookup.json       # {question_id: [[title, sent_idx], ...]}
-
-Environment variables (.env):
-    DATA_DIR=root/src/data
 
 Usage:
     python hotpotqa_loader.py
     python hotpotqa_loader.py --preview
 """
 
-import os
 import json
 import argparse
 from pathlib import Path
-from dotenv import load_dotenv
 from datasets import load_dataset
 
-load_dotenv()
+from src.config import settings
+
 
 # ── Config ────────────────────────────────────────────────────────────────────
-DEFAULT_DATA_DIR = Path(os.getenv("DATA_DIR", "src/data"))
-TUNING_SAMPLE    = 200
+TUNING_SAMPLE = 200
 # ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -50,7 +45,12 @@ def download_hotpotqa(raw_dir: Path) -> list[dict]:
             return json.load(f)
 
     print("[loader] Downloading HotpotQA distractor validation set...")
-    ds = load_dataset("hotpotqa/hotpot_qa", "distractor", split="validation")
+    ds = load_dataset(
+        "hotpotqa/hotpot_qa",
+        "distractor",
+        split="validation",
+
+    )
     samples = [dict(row) for row in ds]
 
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -106,19 +106,18 @@ def save_processed(samples: list[dict], processed_dir: Path, lookup: dict):
         print(f"[loader] Saved {len(data)} entries -> {path}")
 
 
-def load_questions(data_dir: Path = DEFAULT_DATA_DIR, split: str = "tuning") -> list[dict]:
+def load_questions(split: str = "tuning") -> list[dict]:
     """
     Load questions from disk.
 
     Args:
-        data_dir : root data directory, defaults to DATA_DIR from .env
-        split    : "tuning" for 200 questions, "full" for all 7410
+        split : "tuning" for 200 questions, "full" for all 7405
 
     Returns:
         List of HotpotQA sample dicts.
     """
     filename = "questions_200.json" if split == "tuning" else "questions_full.json"
-    path = data_dir / "hotpotqa" / "processed" / filename
+    path = settings.DATA_DIR / "hotpotqa" / "processed" / filename
 
     if not path.exists():
         raise FileNotFoundError(
@@ -130,17 +129,14 @@ def load_questions(data_dir: Path = DEFAULT_DATA_DIR, split: str = "tuning") -> 
         return json.load(f)
 
 
-def load_supporting_facts_lookup(data_dir: Path = DEFAULT_DATA_DIR) -> dict:
+def load_supporting_facts_lookup() -> dict:
     """
     Load supporting facts lookup from disk.
-
-    Args:
-        data_dir : root data directory, defaults to DATA_DIR from .env
 
     Returns:
         Dict mapping question_id -> list of [title, sent_idx] pairs.
     """
-    path = data_dir / "hotpotqa" / "processed" / "supporting_facts_lookup.json"
+    path = settings.DATA_DIR / "hotpotqa" / "processed" / "supporting_facts_lookup.json"
 
     if not path.exists():
         raise FileNotFoundError(
@@ -196,16 +192,14 @@ def _print_stats(samples: list[dict], lookup: dict):
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
-                        help="Override DATA_DIR from .env")
     parser.add_argument("--preview", action="store_true",
                         help="Print first 3 samples after loading")
     args = parser.parse_args()
 
-    raw_dir       = args.data_dir / "hotpotqa" / "raw"
-    processed_dir = args.data_dir / "hotpotqa" / "processed"
+    raw_dir       = settings.DATA_DIR / "hotpotqa" / "raw"
+    processed_dir = settings.DATA_DIR / "hotpotqa" / "processed"
 
     samples = download_hotpotqa(raw_dir)
     _validate_sample(samples[0])
