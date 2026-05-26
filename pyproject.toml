@@ -38,3 +38,4 @@ build-backend = "hatchling.build"
 
 [project.scripts]
 load-hotpotqa = "src.build_graph.hotpotqa_loader:main"
+run-extractor = "src.build_graph.openie_extractor:main"
