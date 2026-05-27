@@ -212,3 +212,74 @@ data/
 # OS
 .DS_store
 Thumbs.db
+
+# Python
+src/build_graph/__pycache__/
+src/build_graph/*.py[cod]
+src/build_graph/*$py.class
+src/build_graph/*.so
+src/build_graph/.Python
+src/build_graph/build/
+src/build_graph/develop-eggs/
+src/build_graph/dist/
+src/build_graph/downloads/
+src/build_graph/eggs/
+src/build_graph/.eggs/
+src/build_graph/lib/
+src/build_graph/lib64/
+src/build_graph/parts/
+src/build_graph/sdist/
+src/build_graph/var/
+src/build_graph/wheels/
+src/build_graph/*.egg-info/
+src/build_graph/.installed.cfg
+src/build_graph/*.egg
+
+# Virtual environments
+src/build_graph/venv/
+src/build_graph/env/
+src/build_graph/ENV/
+src/build_graph/.venv
+
+# IDEs
+src/build_graph/.vscode/
+src/build_graph/.idea/
+src/build_graph/*.swp
+src/build_graph/*.swo
+src/build_graph/*~
+
+# Project specific
+src/build_graph/output/
+src/build_graph/logs/
+src/build_graph/*.log
+src/build_graph/*.graphml
+src/build_graph/*.pkl
+src/build_graph/*.pt
+src/build_graph/*.pth
+
+# Data files
+src/build_graph/*.json
+src/build_graph/*.jsonl
+src/build_graph/*.csv
+
+# Dataset directory (benchmark datasets are too large)
+src/build_graph/dataset/*.json
+src/build_graph/dataset/*.jsonl
+src/build_graph/dataset/*.csv
+!src/build_graph/dataset/README.md
+
+# OS
+src/build_graph/.DS_Store
+src/build_graph/Thumbs.db
+
+# Jupyter
+src/build_graph/.ipynb_checkpoints/
+src/build_graph/*.ipynb
+
+# Tests
+src/build_graph/.pytest_cache/
+src/build_graph/.coverage
+src/build_graph/htmlcov/
+
+# Custom Scripts
+src/build_graph/debug_data.py

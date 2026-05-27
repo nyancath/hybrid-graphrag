@@ -3,5 +3,38 @@ name = "hybrid-graphrag"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.7"
-dependencies = []
+requires-python = ">=3.10"
+dependencies = [
+    # Core dependencies
+    "numpy",
+    "networkx>=3.1",
+    "tqdm>=4.65.0",
+
+    # Machine Learning
+    "torch>=2.0.0",
+    "sentence-transformers>=2.7.0",
+    "transformers>=4.30.0",
+
+    # API clients
+    "openai>=1.0.0",
+    "tenacity>=9.1.2",
+
+    # Data processing
+    "datasets>=2.14.0",
+
+    # Configuration
+    "pydantic-settings>=2.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.uv]
+package = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.scripts]
+load-hotpotqa = "src.build_graph.hotpotqa_loader:main"
