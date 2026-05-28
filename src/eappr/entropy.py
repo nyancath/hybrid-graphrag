@@ -112,7 +112,7 @@ def entropy_cutoff(
     if reason == "exhausted":
         keep_k = N
     else:
-        keep_k = max(cutoff_k - 1, min_subgraph_size)
+        keep_k = max(cutoff_k - 1, 1)
         keep_k = min(keep_k, N)
 
     retained_nodes = sorted_nodes[:keep_k]
