@@ -45,8 +45,9 @@ class Phase1Config:
         theta_noise (float, optional): Entropy-spike threshold θ_noise. Tighter values stop earlier (more
             conservative pruning); looser values let the subgraph grow longer before halting. Defaults to `0.10`.
         tau_sat (float, optional): Mass-saturation threshold τ_sat. Defaults to `0.85`.
-        min_subgraph_size (int, optional): Minimum |C_{k-1}| (also gates the early entropy-spike check — H(C_1)
-            = 0 by construction, so the first ΔH is trivially large). Defaults to `2`.
+        min_subgraph_size (int, optional): Minimum size gate for |C_{k-1}| before termination triggers can fire.
+            Checks are suppressed for k < min_subgraph_size. If min_subgraph_size exceeds the total number of
+            nodes in the graph, all nodes are returned. Defaults to `2`.
     """
     alpha: float = 0.85
     convergence_eps: float = 1e-6

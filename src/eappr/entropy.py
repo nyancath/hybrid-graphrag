@@ -61,8 +61,9 @@ def entropy_cutoff(
         ppr (dict[NodeId, float]): Full π* over V from :func:`ppr.compute_ppr`.
         theta_noise (float, optional): Entropy-spike threshold (paper symbol θ_noise). Defaults to `0.10`.
         tau_sat (float, optional): Mass-saturation threshold (paper symbol τ_sat). Defaults to `0.85`.
-        min_subgraph_size (int, optional): Minimum |C_{k-1}|. Trigger checks are suppressed for k below this
-            value to avoid the trivial H(C_1) → H(C_2) spike. Defaults to `2`.
+        min_subgraph_size (int, optional): Minimum size gate for |C_{k-1}| before termination triggers can fire.
+            Trigger checks are suppressed for k < min_subgraph_size. If min_subgraph_size exceeds the total
+            number of nodes, all nodes are returned. Defaults to `2`.
 
     Returns:
         EntropyCutoffResult: The cutoff result with the retained subgraph, local PPR, and trace data.
