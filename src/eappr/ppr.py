@@ -3,7 +3,7 @@ Phase 1 / Personalized PageRank
 ================================
 
 Standard column-stochastic Personalized PageRank by power iteration (paper §III-A-2). The graph backend is
-abstracted via the :class:`vgbs.graph.GraphAdapter` Protocol — Phase 1 never touches a concrete storage format
+abstracted via the :class:`src.graph.GraphAdapter` Protocol — Phase 1 never touches a concrete storage format
 directly.
 
 Mathematics
