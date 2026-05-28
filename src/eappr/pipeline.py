@@ -104,8 +104,8 @@ class Phase1Result:
 class Phase1Pipeline:
     """Orchestrator for Entropy-Aware Personalized PageRank (paper §III-A)."""
 
-    def __init__(self, config: Phase1Config = Phase1Config()) -> None:
-        self.config = config
+    def __init__(self, config: Phase1Config | None = None) -> None:
+        self.config = config or Phase1Config()
 
     def run(self, graph: GraphAdapter, seeds: Iterable[NodeId]) -> Phase1Result:
         """Run PPR + entropy cutoff over ``graph`` rooted at ``seeds``."""
