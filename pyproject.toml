@@ -21,6 +21,7 @@ dependencies = [
 
     # Data processing
     "datasets>=2.14.0",
+    "nltk>=3.8.0",
 
     # Configuration
     "pydantic-settings>=2.0.0",
@@ -39,3 +40,4 @@ build-backend = "hatchling.build"
 [project.scripts]
 load-hotpotqa = "src.build_graph.hotpotqa_loader:main"
 run-extractor = "src.build_graph.openie_extractor:main"
+build-graph = "src.build_graph.graph_builder:main"

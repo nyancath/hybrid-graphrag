@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     embed_base_url: str = "http://localhost:11434/v1"
 
     # EMBED_MODEL
-    embed_model: str = "nomic-embed-text"
+    embed_model: str = "mxbai-embed-large"
 
     # SYNONYM_THRESHOLD
     synonym_threshold: float = 0.8
