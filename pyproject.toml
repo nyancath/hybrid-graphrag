@@ -19,7 +19,6 @@ dependencies = [
     # API clients
     "openai>=1.0.0",
     "tenacity>=9.1.2",
-    "vllm",
 
     # Data processing
     "datasets>=2.14.0",

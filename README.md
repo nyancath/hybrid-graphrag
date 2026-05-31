@@ -27,8 +27,7 @@ uv sync
 ```
 
 ### 2. Start inference servers
-> vLLM requires an NVIDIA GPU with CUDA. If you don't have one, use [Ollama](https://ollama.com) instead — it works on CPU and Mac. The rest of the setup is identical, just point `LLM_BASE_URL` and `EMBED_BASE_URL` to Ollama's endpoint (`http://localhost:11434/v1`).
-
+> vLLM requires an NVIDIA GPU with CUDA and only runs on Linux. On Windows, use WSL2 (Windows Subsystem for Linux) to run vLLM — WSL2 supports NVIDIA GPU passthrough and shares localhost with Windows so the pipeline connects normally. If you don't have an NVIDIA GPU, use Ollama instead — it works on CPU, Windows, and Mac. The rest of the setup is identical either way, just point LLM_BASE_URL and EMBED_BASE_URL to the correct endpoint in .env.
 In two separate terminals, serve the LLM and embedding model using vLLM:
 
 ```bash
