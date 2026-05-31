@@ -7,6 +7,7 @@ requires-python = ">=3.10"
 dependencies = [
     # Core dependencies
     "numpy",
+    "scipy",
     "networkx>=3.1",
     "tqdm>=4.65.0",
 
@@ -41,3 +42,4 @@ build-backend = "hatchling.build"
 load-hotpotqa = "src.build_graph.hotpotqa_loader:main"
 run-extractor = "src.build_graph.openie_extractor:main"
 build-graph = "src.build_graph.graph_builder:main"
+eappr-demo    = "src.eappr.demo:main"
