@@ -6,7 +6,6 @@ A retrieval system for multi-hop question answering over HotpotQA, built around 
 
 ## Table of Contents
 
-- [Project Structure](#project-structure)
 - [Setup](#setup)
 - [Pipeline Overview](#pipeline-overview)
 - [Step 1 — Load HotpotQA](#step-1--load-hotpotqa)
@@ -19,38 +18,42 @@ A retrieval system for multi-hop question answering over HotpotQA, built around 
 
 ---
 
-## Project Structure
-
-```
-src/
-├── build_graph/
-│   ├── data/                        # all generated data lives here (gitignored)
-│   │   └── hotpotqa/
-│   │       ├── raw/                 # raw HotpotQA download
-│   │       ├── processed/           # cleaned questions + supporting facts lookup
-│   │       ├── openie/              # extracted triples (JSONL)
-│   │       └── graph/               # final KG (pkl + optional json)
-│   ├── hotpotqa_loader.py           # Step 1: download + preprocess HotpotQA
-│   ├── openie_extractor.py          # Step 2: NER + OpenIE triple extraction
-│   ├── graph_builder.py             # Step 3: build KG + synonym edges
-│   └── embedder.py                  # embedding wrapper
-├── settings.py                      # all config via .env
-.env                                 # local config (not committed)
-```
-
----
-
 ## Setup
 
 ### 1. Install dependencies
 
 ```bash
-pip install openai networkx numpy tqdm tenacity pydantic-settings datasets nltk
+uv sync
 ```
 
-### 2. Configure `.env`
+### 2. Start inference servers
+> vLLM requires an NVIDIA GPU with CUDA. If you don't have one, use [Ollama](https://ollama.com) instead — it works on CPU and Mac. The rest of the setup is identical, just point `LLM_BASE_URL` and `EMBED_BASE_URL` to Ollama's endpoint (`http://localhost:11434/v1`).
 
-Copy `.env.example` to `.env` and fill in your values. See [Configuration](#configuration) for details.
+In two separate terminals, serve the LLM and embedding model using vLLM:
+
+```bash
+# Terminal 1 — LLM for NER + OpenIE extraction
+vllm serve <your-llm-model> --port 8000
+
+# Terminal 2 — Embedding model for synonym edges
+vllm serve <your-embed-model> --port 8001 --task embed
+```
+
+Keep both terminals running before executing any pipeline step.
+
+### 3. Configure `.env`
+
+Copy `.env.example` to `.env` and update the values to match your served models:
+
+```env
+LLM_MODEL=<your-llm-model>
+LLM_BASE_URL=http://localhost:8000/v1
+
+EMBED_MODEL=<your-embed-model>
+EMBED_BASE_URL=http://localhost:8001/v1
+
+SYNONYM_THRESHOLD=0.8
+```
 
 ---
 
@@ -127,7 +130,7 @@ a two-step LLM pipeline. Outputs one JSONL record per sentence.
 ```bash
 run-extractor --split tuning          # 200 questions
 run-extractor --split full            # all 7405 questions
-run-extractor --split tuning --samples 10   # quick test (10 questions)
+run-extractor --samples 10   # quick test (10 questions)
 ```
 
 ### Two-step extraction
@@ -145,16 +148,13 @@ Output : ["Scott Derrickson", "July 16", "1966", "Los Angeles", "Doctor Strange"
 **Step 2 — Sentence-level OpenIE**
 
 Runs once per sentence. Passes the sentence AND the paragraph-level NER list to the LLM.
-The NER list provides context for pronoun resolution.
+The NER list provides context for ambiguity help like pronouns etc.
 
 ```
 Input  : sentence="He is best known for directing Sinister"
          named_entities=["Scott Derrickson", "Sinister", ...]
 Output : [["Scott Derrickson", "directed", "Sinister"], ...]
 ```
-
-> The NER list is passed so the LLM can resolve pronouns like "He" back to the correct
-> named entity. Without it, pronoun-subject triples would be useless as graph nodes.
 
 ### Output record format
 
@@ -171,7 +171,7 @@ Output : [["Scott Derrickson", "directed", "Sinister"], ...]
 | Field | Description |
 |---|---|
 | `qid` | HotpotQA question ID |
-| `title` | Wikipedia article title of the paragraph |
+| `title` | Article title of the paragraph |
 | `sent_idx` | Sentence index within the paragraph (0-based) |
 | `is_supporting` | True if `(title, sent_idx)` is in `supporting_facts` for this question |
 | `triples` | List of `[subject, relation, object]` triples from this sentence only |
@@ -199,6 +199,7 @@ carries a `question_ids` set for precision evaluation during retrieval.
 ```bash
 build-graph --split tuning
 build-graph --split full
+build-graph --samples 10 
 build-graph --samples 10 --save-json    # small test + human-readable output
 ```
 
@@ -282,32 +283,6 @@ qid in G.nodes["Scott Derrickson"]["question_ids"]   # True
 # graph stats
 G.number_of_nodes()
 G.number_of_edges()
-```
-
-### Relevance check with synonym traversal
-
-A node is considered relevant to a question if **any node reachable via synonym edges**
-(including itself) has the `qid` in its `question_ids`. This handles cases where the
-query uses a different surface form of the same entity.
-
-```python
-from collections import deque
-
-def is_relevant(G, node: str, qid: str) -> bool:
-    if node not in G:
-        return False
-    visited, queue = set(), deque([node])
-    while queue:
-        current = queue.popleft()
-        if current in visited:
-            continue
-        visited.add(current)
-        if qid in G.nodes[current]["question_ids"]:
-            return True
-        for _, nbr, d in G.out_edges(current, data=True):
-            if d["edge_type"] == "synonym" and nbr not in visited:
-                queue.append(nbr)
-    return False
 ```
 
 ---

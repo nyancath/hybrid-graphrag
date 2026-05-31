@@ -6,6 +6,12 @@ No passage nodes. No passage edges. Just:
   - phrase nodes (with question_ids)
   - relation edges
   - synonym edges (cosine sim >= SYNONYM_THRESHOLD)
+
+Usage:
+    build-graph --split tuning
+    build-graph --split full
+    build-graph --samples 10
+    build-graph --samples 10 --save-json
 """
 
 import json

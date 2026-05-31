@@ -17,7 +17,7 @@ graph_builder uses is_supporting to decide whether to add qid to node.question_i
 Usage:
     run-extractor --split tuning
     run-extractor --split full
-    run-extractor --split tuning --samples 10
+    run-extractor --samples 10
 """
 
 import json
