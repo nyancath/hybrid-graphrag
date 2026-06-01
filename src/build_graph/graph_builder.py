@@ -22,9 +22,11 @@ import networkx as nx
 import numpy as np
 from tqdm import tqdm
 
-import nltk
-from nltk.corpus import stopwords
+import nltk    
+import argparse
 
+from nltk.corpus import stopwords
+from src.clients.embedder import get_embed_fn
 from src.settings import settings
 
 nltk.download('stopwords', quiet=True)
@@ -231,9 +233,6 @@ def save_graph_json(G: nx.MultiDiGraph, path: Path):
 
 
 def main():
-    import argparse
-    from src.build_graph.embedder import get_embed_fn
-
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--split",

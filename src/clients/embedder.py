@@ -1,10 +1,3 @@
-"""
-embedder.py
-===========
-Thin wrapper around the embedding endpoint.
-Used by graph_builder.add_synonym_edges().
-"""
-
 import numpy as np
 from openai import OpenAI
 

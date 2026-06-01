@@ -2,6 +2,8 @@
 settings.py
 ===========
 Project-wide settings using pydantic-settings.
+
+Has fallback values if not provided from .env
 """
 
 from pathlib import Path

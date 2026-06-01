@@ -28,8 +28,9 @@ from openai import OpenAI
 from tqdm import tqdm
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from src.build_graph.hotpotqa_loader import load_questions
 from src.settings import settings
-
+from src.clients.extractor import get_extractor_client
 
 # ── Prompt 1: Passage NER (HippoRAG) ─────────────────────────────────────────
 PASSAGE_NER_SYSTEM = (
@@ -121,10 +122,6 @@ PRONOUNS = {
     "he", "she", "it", "they", "him", "her", "them", "we", "i",
     "his", "its", "their", "our", "my", "your", "hers", "theirs"
 }
-
-
-def _get_client() -> OpenAI:
-    return OpenAI(base_url=settings.llm_base_url, api_key="ollama")
 
 
 def _build_supporting_set(sample: dict) -> set[tuple[str, int]]:
@@ -412,7 +409,7 @@ def run_extraction(samples: list[dict], out_path: Path):
         None. Writes results to out_path as JSONL.
     """
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    client  = _get_client()
+    client  = get_extractor_client()
     written = 0
     skipped = 0
 
@@ -474,8 +471,6 @@ def run_extraction(samples: list[dict], out_path: Path):
 
 
 def main():
-    from src.build_graph.hotpotqa_loader import load_questions
-
     parser = argparse.ArgumentParser()
     parser.add_argument("--split",   choices=["tuning", "full"], default="tuning")
     parser.add_argument("--samples", type=int, default=None)
