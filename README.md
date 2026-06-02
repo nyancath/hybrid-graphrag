@@ -65,18 +65,20 @@ HotpotQA (raw)
 load-hotpotqa                    → data/hotpotqa/processed/
       │
       ▼
-run-extractor --split tuning     → data/hotpotqa/openie/triples_tuning.jsonl
+run-extractor --split tuning     → data/hotpotqa/triples/triples_tuning.jsonl
       │
       ▼
 build-graph --split tuning       → data/hotpotqa/graph/graph_tuning.pkl
 ```
 
 All three steps must be run in order. Each step reads from the previous step's output.
+Data is shared across all layers via `data/hotpotqa/` at project root (not nested in code).
 
 ---
 
 ## Step 1 — Load HotpotQA
 
+**Module:** `src/loaders/`
 **Script:** `hotpotqa_loader.py`
 **Entry point:** `load-hotpotqa`
 
@@ -120,7 +122,8 @@ attributed to it.
 
 ## Step 2 — Extract Triples (OpenIE)
 
-**Script:** `openie_extractor.py`
+**Module:** `src/extraction/`
+**Script:** `openie_extractor.py` (orchestrates `ner_extractor.py` + `openie_extraction.py`)
 **Entry point:** `run-extractor`
 
 Extracts `(subject, relation, object)` triples from HotpotQA context paragraphs using
@@ -189,6 +192,7 @@ A pronoun-aware substring filter removes these:
 
 ## Step 3 — Build the Knowledge Graph
 
+**Module:** `src/build_graph/`
 **Script:** `graph_builder.py`
 **Entry point:** `build-graph`
 
@@ -246,9 +250,9 @@ Triples are dropped during graph construction if either the subject or object is
 ## Loading the Graph
 
 ```python
-from src.build_graph.graph_builder import load_graph
+from src.build_graph import load_graph
 
-G = load_graph("src/build_graph/data/hotpotqa/graph/graph_tuning.pkl")
+G = load_graph("data/hotpotqa/graph/graph_tuning.pkl")
 ```
 
 `G` is a `nx.MultiDiGraph`. The node name string is the key — look up by entity name directly.

@@ -2,7 +2,7 @@
 hotpotqa_loader.py
 ==================
 Downloads HotpotQA distractor dev set, builds supporting facts lookup,
-and saves processed files for use in graph construction.
+and saves processed files for use in extraction and graph construction.
 
 Directory structure produced:
     <data_dir>/hotpotqa/
@@ -244,4 +244,4 @@ def main():
     if args.preview:
         _print_preview(samples, lookup)
 
-    logger.info("\n[loader] Done. Ready for graph construction.")
+    logger.info("\n[loader] Done. Ready for extraction and graph construction.")

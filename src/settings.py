@@ -19,7 +19,7 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
-    data_dir: Path = SRC_DIR / "build_graph" / "data"
+    data_dir: Path = SRC_DIR.parent / "data"
 
     # LLM_BASE_URL
     llm_base_url: str = "http://localhost:11434/v1"
