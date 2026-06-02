@@ -43,13 +43,12 @@ INVALID_NODES = STOP_WORDS | PRONOUNS
 
 def _is_valid_node(text: str) -> bool:
     """
-    Args:
-        text: entity string to validate
-
     Checks whether a string is a valid graph node by rejecting English stopwords
     and pronouns. Prevents low-quality nodes from polluting the graph and
-    distorting PPR score distribution.
+    distorting PPR score distribution.    
 
+    Args:
+        text: entity string to validate
     Returns:
         True if the string is a valid entity node, False if it should be dropped.
     """
@@ -58,9 +57,6 @@ def _is_valid_node(text: str) -> bool:
 
 def build_graph(triples_path: Path) -> nx.MultiDiGraph:
     """
-    Args:
-        triples_path: path to the JSONL file produced by openie_extractor.py
-
     Builds a phrase-level knowledge graph from extracted triples.
     Each unique entity string becomes a node. Each triple becomes a directed
     relation edge. Nodes with invalid text (stopwords, pronouns) are skipped
@@ -71,7 +67,10 @@ def build_graph(triples_path: Path) -> nx.MultiDiGraph:
     contribute edges for graph connectivity but do not affect question_ids.
 
     Node attrs : question_ids (set[str])
-    Edge attrs : relation (str), edge_type="relation"
+    Edge attrs : relation (str), edge_type="relation"    
+
+    Args:
+        triples_path: path to the JSONL file produced by openie_extractor.py
 
     Returns:
         nx.MultiDiGraph with phrase nodes and directed relation edges.
@@ -111,13 +110,6 @@ def add_synonym_edges(
     batch_size: int = 512,
 ) -> nx.MultiDiGraph:
     """
-    Args:
-        G         : graph from build_graph()
-        embed_fn  : callable (list[str]) -> np.ndarray of shape (N, d),
-                    returned by embedder.get_embed_fn()
-        threshold : cosine similarity cutoff above which two nodes are considered synonyms
-        batch_size: number of nodes to embed per API call and to process per similarity batch
-
     Embeds all phrase nodes and adds undirected synonym edges between any two nodes
     whose embedding cosine similarity meets or exceeds the threshold. Both directions
     are stored so synonym edges behave as undirected during traversal.
@@ -125,6 +117,14 @@ def add_synonym_edges(
     Processes the similarity matrix in row batches to avoid OOM on large graphs.
 
     Edge attrs : edge_type="synonym"
+
+    Args:
+        G         : graph from build_graph()
+        embed_fn  : callable (list[str]) -> np.ndarray of shape (N, d),
+                    returned by embedder.get_embed_fn()
+        threshold : cosine similarity cutoff above which two nodes are considered synonyms
+        batch_size: number of nodes to embed per API call and to process per similarity batch
+
 
     Returns:
         The same graph G with synonym edges added in-place.
@@ -163,12 +163,12 @@ def add_synonym_edges(
 
 def save_graph(G: nx.MultiDiGraph, path: Path):
     """
+    Serializes the full graph object to disk as a pickle file.
+    Creates parent directories if they do not exist.  
+
     Args:
         G   : built graph to save
         path: file path to write the pickle to
-
-    Serializes the full graph object to disk as a pickle file.
-    Creates parent directories if they do not exist.
 
     Returns:
         None
@@ -181,10 +181,10 @@ def save_graph(G: nx.MultiDiGraph, path: Path):
 
 def load_graph(path: Path) -> nx.MultiDiGraph:
     """
+    Deserializes and returns the graph object from disk.  
+
     Args:
         path: path to a pickle file produced by save_graph()
-
-    Deserializes and returns the graph object from disk.
 
     Returns:
         nx.MultiDiGraph with all node and edge attributes intact.
@@ -195,13 +195,13 @@ def load_graph(path: Path) -> nx.MultiDiGraph:
 
 def save_graph_json(G: nx.MultiDiGraph, path: Path):
     """
-    Args:
-        G   : built graph to export
-        path: file path to write the JSON to
-
     Saves the graph as a human-readable JSON file for inspection and debugging.
     Not intended for use in the pipeline — use save_graph/load_graph for that.
     Creates parent directories if they do not exist.
+
+    Args:
+        G   : built graph to export
+        path: file path to write the JSON to
 
     Returns:
         None

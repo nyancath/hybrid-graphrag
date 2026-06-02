@@ -126,12 +126,12 @@ PRONOUNS = {
 
 def _build_supporting_set(sample: dict) -> set[tuple[str, int]]:
     """
+    Builds a set of (title, sent_idx) pairs that are gold supporting facts
+    for this question, by zipping the title and sent_id lists together.
+
     Args:
         sample: one HotpotQA question dict containing a supporting_facts field
                 with parallel title and sent_id lists
-
-    Builds a set of (title, sent_idx) pairs that are gold supporting facts
-    for this question, by zipping the title and sent_id lists together.
 
     Returns:
         Set of (title, sent_idx) tuples e.g. {("Radio City", 0), ("Ed Wood", 2)}
@@ -145,12 +145,12 @@ def _build_supporting_set(sample: dict) -> set[tuple[str, int]]:
 
 def _build_passage(title: str, sentences: list[str]) -> str:
     """
+    Joins the title and all sentences into a single paragraph string
+    for use as input to the paragraph-level NER prompt.    
+
     Args:
         title    : Wikipedia article title for this paragraph
         sentences: list of sentence strings belonging to this paragraph
-
-    Joins the title and all sentences into a single paragraph string
-    for use as input to the paragraph-level NER prompt.
 
     Returns:
         Single string with title on the first line followed by all sentences joined.
@@ -162,13 +162,13 @@ def _build_passage(title: str, sentences: list[str]) -> str:
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
 def extract_ner(passage: str, client: OpenAI) -> list[str]:
     """
+    Runs paragraph-level Named Entity Recognition using HippoRAG's NER prompt.
+    Sends a one-shot prompt to the LLM and parses the JSON response.
+    Retries up to 3 times with exponential backoff on failure.    
+
     Args:
         passage: full paragraph string (title + all sentences joined) to extract entities from
         client : OpenAI-compatible client pointed at the LLM endpoint
-
-    Runs paragraph-level Named Entity Recognition using HippoRAG's NER prompt.
-    Sends a one-shot prompt to the LLM and parses the JSON response.
-    Retries up to 3 times with exponential backoff on failure.
 
     Returns:
         List of named entity strings extracted from the paragraph.
@@ -191,15 +191,15 @@ def extract_ner(passage: str, client: OpenAI) -> list[str]:
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
 def extract_openie(sentence: str, named_entities: list[str], client: OpenAI) -> list[list[str]]:
     """
+    Runs sentence-level OpenIE using HippoRAG's OpenIE prompt.
+    The named_entities list is passed alongside the sentence so the LLM can resolve
+    pronouns (e.g. "He" → "Scott Derrickson") using the full paragraph context.
+    Retries up to 3 times with exponential backoff on failure.    
+
     Args:
         sentence       : single sentence string to extract triples from
         named_entities : paragraph-level NER list passed as context
         client         : OpenAI-compatible client pointed at the LLM endpoint
-
-    Runs sentence-level OpenIE using HippoRAG's OpenIE prompt.
-    The named_entities list is passed alongside the sentence so the LLM can resolve
-    pronouns (e.g. "He" → "Scott Derrickson") using the full paragraph context.
-    Retries up to 3 times with exponential backoff on failure.
 
     Returns:
         List of [subject, relation, object] triples extracted from the sentence.
@@ -228,12 +228,12 @@ def extract_openie(sentence: str, named_entities: list[str], client: OpenAI) -> 
 
 def _normalize(text: str) -> str:
     """
-    Args:
-        text: raw string to normalize
-
     Replaces unicode quotes and dashes with spaces, lowercases the string,
     and strips all remaining punctuation. Used for substring matching in
-    the hallucination filter.
+    the hallucination filter.    
+
+    Args:
+        text: raw string to normalize
 
     Returns:
         Normalized lowercase string with punctuation removed.
@@ -249,10 +249,6 @@ def _filter_hallucinated_triples(
     sentence: str,
 ) -> list[list[str]]:
     """
-    Args:
-        triples : list of [subject, relation, object] triples from extract_openie
-        sentence: the original sentence the triples were extracted from
-
     Removes triples where the object does not appear literally in the sentence,
     which indicates the LLM hallucinated facts from the NER context list rather
     than extracting them from the sentence itself.
@@ -263,7 +259,11 @@ def _filter_hallucinated_triples(
     behaviour from the pronoun resolution instruction in the OpenIE prompt.
 
     Object validation is strict: the object must always appear literally in the
-    sentence since resolved pronoun objects are not expected.
+    sentence since resolved pronoun objects are not expected.    
+
+    Args:
+        triples : list of [subject, relation, object] triples from extract_openie
+        sentence: the original sentence the triples were extracted from
 
     Returns:
         Filtered list of [subject, relation, object] triples grounded in the sentence.
@@ -294,11 +294,11 @@ def _filter_hallucinated_triples(
 
 def _parse_ner(raw: str) -> list[str]:
     """
+    Parses the LLM's NER response into a flat list of entity strings.
+    Handles markdown code fences, empty responses, and malformed JSON gracefully.    
+
     Args:
         raw: raw string response from the LLM
-
-    Parses the LLM's NER response into a flat list of entity strings.
-    Handles markdown code fences, empty responses, and malformed JSON gracefully.
 
     Returns:
         List of entity strings. Returns empty list on any parse failure.
@@ -322,13 +322,13 @@ def _parse_ner(raw: str) -> list[str]:
 
 def _parse_openie(raw: str) -> list[list[str]]:
     """
-    Args:
-        raw: raw string response from the LLM
-
     Parses the LLM's OpenIE response into a list of [subject, relation, object] triples.
     Handles both list-of-lists and list-of-dicts formats from the LLM.
     Triples that are not exactly 3 elements are silently dropped.
     Handles markdown code fences, empty responses, and malformed JSON gracefully.
+
+    Args:
+        raw: raw string response from the LLM
 
     Returns:
         List of [subject, relation, object] triples. Returns empty list on any parse failure.
@@ -367,10 +367,10 @@ def _parse_openie(raw: str) -> list[list[str]]:
 
 def _strip_fences(raw: str) -> str:
     """
+    Removes markdown code fences from LLM output so the content can be parsed as JSON. 
+      
     Args:
         raw: raw string that may contain markdown code fences (```json ... ```)
-
-    Removes markdown code fences from LLM output so the content can be parsed as JSON.
 
     Returns:
         String with code fences removed and whitespace stripped.
@@ -383,10 +383,6 @@ def _strip_fences(raw: str) -> str:
 
 def run_extraction(samples: list[dict], out_path: Path):
     """
-    Args:
-        samples : list of HotpotQA question dicts from load_questions()
-        out_path: path to write the output JSONL file
-
     Runs the full two-step extraction pipeline over all questions.
     For each question, iterates over all context paragraphs. For each paragraph,
     runs NER once on the full paragraph, then runs OpenIE on each sentence
@@ -403,7 +399,11 @@ def run_extraction(samples: list[dict], out_path: Path):
             "sent_idx":      int,   — sentence index within the paragraph
             "is_supporting": bool,  — True if this sentence is a gold supporting fact
             "triples":       list   — list of [subject, relation, object] triples
-        }
+        }    
+
+    Args:
+        samples : list of HotpotQA question dicts from load_questions()
+        out_path: path to write the output JSONL file
 
     Returns:
         None. Writes results to out_path as JSONL.

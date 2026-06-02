@@ -34,13 +34,13 @@ TUNING_SAMPLE = 200
 
 def download_hotpotqa(raw_dir: Path, force: bool = False) -> list[dict]:
     """
+    Downloads HotpotQA distractor validation set from HuggingFace and
+    saves it to raw_dir. Skips download if file already exists unless
+    force=True.    
+
     Args:
         raw_dir : directory to save raw data
         force   : if True, re-download even if file exists
-
-    Downloads HotpotQA distractor validation set from HuggingFace and
-    saves it to raw_dir. Skips download if file already exists unless
-    force=True.
 
     Returns:
         List of raw HotpotQA sample dicts.
@@ -66,11 +66,11 @@ def download_hotpotqa(raw_dir: Path, force: bool = False) -> list[dict]:
 
 def build_supporting_facts_lookup(samples: list[dict]) -> dict[str, list]:
     """
-    Args:
-        samples : list of raw HotpotQA sample dicts
-
     Builds a lookup from question_id to its supporting fact
     (paragraph_title, sentence_index) pairs.
+
+    Args:
+        samples : list of raw HotpotQA sample dicts
 
     Returns:
         Dict mapping question_id -> list of [title, sent_idx] pairs.
@@ -97,14 +97,14 @@ def save_processed(
     force: bool = False
 ):
     """
+    Saves tuning sample, full sample, and supporting facts lookup to disk.
+    Skips files that already exist unless force=True.    
+
     Args:
         samples       : full list of HotpotQA sample dicts
         processed_dir : directory to save processed files
         lookup        : supporting facts lookup dict
         force         : if True, overwrite existing files
-
-    Saves tuning sample, full sample, and supporting facts lookup to disk.
-    Skips files that already exist unless force=True.
 
     Returns:
         None
@@ -129,10 +129,10 @@ def save_processed(
 
 def load_questions(split: str = "tuning") -> list[dict]:
     """
+    Loads processed questions from disk.   
+
     Args:
         split : "tuning" for 200 questions, "full" for all 7405
-
-    Loads processed questions from disk.
 
     Returns:
         List of HotpotQA sample dicts.

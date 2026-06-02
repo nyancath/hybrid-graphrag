@@ -23,11 +23,11 @@ def get_embed_fn():
 
     def embed_fn(texts: list[str]) -> np.ndarray:
         """
+        Calls the embedding endpoint with the given texts and returns
+        the resulting vectors as a float32 numpy array.   
+
         Args:
             texts: list of strings to embed
-
-        Calls the embedding endpoint with the given texts and returns
-        the resulting vectors as a float32 numpy array.
 
         Returns:
             numpy array of shape (N, d) where N = len(texts)
