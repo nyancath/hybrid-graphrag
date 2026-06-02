@@ -250,9 +250,11 @@ Triples are dropped during graph construction if either the subject or object is
 ## Loading the Graph
 
 ```python
+from pathlib import Path
 from src.build_graph import load_graph
 
-G = load_graph("data/hotpotqa/graph/graph_tuning.pkl")
+# Path is relative to current working directory (run from project root)
+G = load_graph(Path("data/hotpotqa/graph/graph_tuning.pkl"))
 ```
 
 `G` is a `nx.MultiDiGraph`. The node name string is the key — look up by entity name directly.
