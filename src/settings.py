@@ -2,6 +2,8 @@
 settings.py
 ===========
 Project-wide settings using pydantic-settings.
+
+Has fallback values if not provided from .env
 """
 
 from pathlib import Path
@@ -17,7 +19,7 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
-    data_dir: Path = SRC_DIR / "build_graph" / "data"
+    data_dir: Path = SRC_DIR.parent / "data"
 
     # LLM_BASE_URL
     llm_base_url: str = "http://localhost:11434/v1"
@@ -29,7 +31,7 @@ class Settings(BaseSettings):
     embed_base_url: str = "http://localhost:11434/v1"
 
     # EMBED_MODEL
-    embed_model: str = "nomic-embed-text"
+    embed_model: str = "mxbai-embed-large"
 
     # SYNONYM_THRESHOLD
     synonym_threshold: float = 0.8
