@@ -31,6 +31,9 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from src.build_graph.hotpotqa_loader import load_questions
 from src.settings import settings
 from src.clients.extractor import get_extractor_client
+from src.logger import get_logger
+
+logger = get_logger(__name__)
 
 # ── Prompt 1: Passage NER (HippoRAG) ─────────────────────────────────────────
 PASSAGE_NER_SYSTEM = (
@@ -304,19 +307,19 @@ def _parse_ner(raw: str) -> list[str]:
         List of entity strings. Returns empty list on any parse failure.
     """
     if not raw:
-        print(f"[ner] WARNING: empty raw response")
+        logger.warning("[ner] WARNING: empty raw response")
         return []
     raw = _strip_fences(raw)
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as e:
-        print(f"[ner] JSON parse failed: {e}")
-        print(f"[ner] Raw was: {repr(raw[:300])}")
+        logger.warning(f"[ner] JSON parse failed: {e}")
+        logger.warning(f"[ner] Raw was: {repr(raw[:300])}")
         return []
     if isinstance(data, dict):
         data = data.get("named_entities", [])
     if not data:
-        print(f"[ner] WARNING: empty named_entities in response: {repr(raw[:300])}")
+        logger.warning(f"[ner] WARNING: empty named_entities in response: {repr(raw[:300])}")
     return [e.strip() for e in data if isinstance(e, str) and e.strip()]
 
 
@@ -334,20 +337,20 @@ def _parse_openie(raw: str) -> list[list[str]]:
         List of [subject, relation, object] triples. Returns empty list on any parse failure.
     """
     if not raw:
-        print(f"[openie] WARNING: empty raw response")
+        logger.warning("[openie] WARNING: empty raw response")
         return []
     raw = _strip_fences(raw)
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as e:
-        print(f"[openie] JSON parse failed: {e}")
-        print(f"[openie] Raw was: {repr(raw[:300])}")
+        logger.warning(f"[openie] JSON parse failed: {e}")
+        logger.warning(f"[openie] Raw was: {repr(raw[:300])}")
         return []
     if isinstance(data, dict):
         keys = list(data.keys())
         data = data.get("triples", [])
         if not data:
-            print(f"[openie] WARNING: no 'triples' key. Keys found: {keys}")
+            logger.warning(f"[openie] WARNING: no 'triples' key. Keys found: {keys}")
     triples = []
     for item in data:
         if isinstance(item, list) and len(item) == 3:
@@ -361,7 +364,7 @@ def _parse_openie(raw: str) -> list[list[str]]:
             if s and r and o:
                 triples.append([s, r, o])
     if not triples:
-        print(f"[openie] WARNING: zero triples parsed from: {repr(raw[:300])}")
+        logger.warning(f"[openie] WARNING: zero triples parsed from: {repr(raw[:300])}")
     return triples
 
 
@@ -466,8 +469,8 @@ def run_extraction(samples: list[dict], out_path: Path):
                         f.write(json.dumps(record, separators=(",", ":")) + "\n")
                         written += 1
 
-    print(f"\n[extractor] Done. {written} records written, {skipped} skipped.")
-    print(f"[extractor] Output → {out_path}")
+    logger.info(f"\n[extractor] Done. {written} records written, {skipped} skipped.")
+    logger.info(f"[extractor] Output → {out_path}")
 
 
 def main():
@@ -483,9 +486,9 @@ def main():
     suffix   = f"_{args.samples}" if args.samples else f"_{args.split}"
     out_path = settings.data_dir / "hotpotqa" / "openie" / f"triples{suffix}.jsonl"
 
-    print(f"[extractor] Model     : {settings.llm_model}")
-    print(f"[extractor] Endpoint  : {settings.llm_base_url}")
-    print(f"[extractor] Questions : {len(questions)}")
-    print(f"[extractor] Output    : {out_path}\n")
+    logger.info(f"[extractor] Model     : {settings.llm_model}")
+    logger.info(f"[extractor] Endpoint  : {settings.llm_base_url}")
+    logger.info(f"[extractor] Questions : {len(questions)}")
+    logger.info(f"[extractor] Output    : {out_path}\n")
 
     run_extraction(questions, out_path)

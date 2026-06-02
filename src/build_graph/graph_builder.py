@@ -28,6 +28,9 @@ import argparse
 from nltk.corpus import stopwords
 from src.clients.embedder import get_embed_fn
 from src.settings import settings
+from src.logger import get_logger
+
+logger = get_logger(__name__)
 
 nltk.download('stopwords', quiet=True)
 
@@ -98,8 +101,8 @@ def build_graph(triples_path: Path) -> nx.MultiDiGraph:
 
                 G.add_edge(s, o, relation=r, edge_type="relation")
 
-    print(f"[graph_builder] Nodes: {G.number_of_nodes():,}")
-    print(f"[graph_builder] Relation edges: {G.number_of_edges():,}")
+    logger.info(f"[graph_builder] Nodes: {G.number_of_nodes():,}")
+    logger.info(f"[graph_builder] Relation edges: {G.number_of_edges():,}")
     return G
 
 
@@ -157,7 +160,7 @@ def add_synonym_edges(
             G.add_edge(v, u, edge_type="synonym")
             added += 1
 
-    print(f"[graph_builder] Synonym edges added: {added:,}")
+    logger.info(f"[graph_builder] Synonym edges added: {added:,}")
     return G
 
 
@@ -176,7 +179,7 @@ def save_graph(G: nx.MultiDiGraph, path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as f:
         pickle.dump(G, f)
-    print(f"[graph_builder] Saved → {path}")
+    logger.info(f"[graph_builder] Saved → {path}")
 
 
 def load_graph(path: Path) -> nx.MultiDiGraph:
@@ -229,7 +232,7 @@ def save_graph_json(G: nx.MultiDiGraph, path: Path):
 
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    print(f"[graph_builder] JSON saved → {path}")
+    logger.info(f"[graph_builder] JSON saved → {path}")
 
 
 def main():
@@ -257,8 +260,8 @@ def main():
     triples_path = settings.data_dir / "hotpotqa" / "openie" / f"triples{suffix}.jsonl"
     graph_path   = settings.data_dir / "hotpotqa" / "graph"  / f"graph{suffix}.pkl"
 
-    print(f"[graph_builder] Triples : {triples_path}")
-    print(f"[graph_builder] Output  : {graph_path}\n")
+    logger.info(f"[graph_builder] Triples : {triples_path}")
+    logger.info(f"[graph_builder] Output  : {graph_path}\n")
 
     G = build_graph(triples_path)
     G = add_synonym_edges(G, embed_fn=get_embed_fn(), threshold=settings.synonym_threshold)

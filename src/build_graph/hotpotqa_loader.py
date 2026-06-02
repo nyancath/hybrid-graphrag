@@ -25,6 +25,9 @@ from pathlib import Path
 from datasets import load_dataset
 
 from src.settings import settings
+from src.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 # ── Config ────────────────────────────────────────────────────────────────────
@@ -48,11 +51,11 @@ def download_hotpotqa(raw_dir: Path, force: bool = False) -> list[dict]:
     raw_path = raw_dir / "hotpot_dev_distractor.json"
 
     if raw_path.exists() and not force:
-        print(f"[loader] Raw data already exists at {raw_path}, skipping download.")
+        logger.info(f"[loader] Raw data already exists at {raw_path}, skipping download.")
         with open(raw_path, "r", encoding="utf-8") as f:
             return json.load(f)
 
-    print("[loader] Downloading HotpotQA distractor validation set...")
+    logger.info("[loader] Downloading HotpotQA distractor validation set...")
     ds = load_dataset("hotpotqa/hotpot_qa", "distractor", split="validation")
     samples = [dict(row) for row in ds]
 
@@ -60,7 +63,7 @@ def download_hotpotqa(raw_dir: Path, force: bool = False) -> list[dict]:
     with open(raw_path, "w", encoding="utf-8") as f:
         json.dump(samples, f, indent=2)
 
-    print(f"[loader] Saved {len(samples)} samples to {raw_path}")
+    logger.info(f"[loader] Saved {len(samples)} samples to {raw_path}")
     return samples
 
 
@@ -120,11 +123,11 @@ def save_processed(
     for filename, data in files.items():
         path = processed_dir / filename
         if path.exists() and not force:
-            print(f"[loader] {filename} already exists, skipping. Use --force to overwrite.")
+            logger.info(f"[loader] {filename} already exists, skipping. Use --force to overwrite.")
             continue
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
-        print(f"[loader] Saved {len(data)} entries -> {path}")
+        logger.info(f"[loader] Saved {len(data)} entries -> {path}")
 
 
 def load_questions(split: str = "tuning") -> list[dict]:
@@ -191,25 +194,25 @@ def _validate_sample(sample: dict):
 
 def _print_preview(samples: list[dict], lookup: dict, n: int = 3):
     for sample in samples[:n]:
-        print(f"\n{'─'*60}")
-        print(f"  ID       : {sample['id']}")
-        print(f"  Question : {sample['question']}")
-        print(f"  Answer   : {sample.get('answer', 'N/A')}")
-        print(f"  Supporting facts:")
+        logger.info(f"\n{'─'*60}")
+        logger.info(f"  ID       : {sample['id']}")
+        logger.info(f"  Question : {sample['question']}")
+        logger.info(f"  Answer   : {sample.get('answer', 'N/A')}")
+        logger.info(f"  Supporting facts:")
         ctx = dict(zip(sample["context"]["title"], sample["context"]["sentences"]))
         for title, sent_id in lookup.get(sample["id"], []):
             text = ctx.get(title, [])[sent_id] if title in ctx else ""
-            print(f"    [{title}, sent {sent_id}]: {text}")
-        print(f"  Context paragraphs: {len(sample['context']['title'])}")
+            logger.info(f"    [{title}, sent {sent_id}]: {text}")
+        logger.info(f"  Context paragraphs: {len(sample['context']['title'])}")
 
 
 def _print_stats(samples: list[dict], lookup: dict):
     facts_per_q = [len(v) for v in lookup.values()]
-    print(f"\n[loader] Dataset stats:")
-    print(f"  Total questions            : {len(samples)}")
-    print(f"  Tuning sample              : {TUNING_SAMPLE}")
-    print(f"  Avg supporting facts/q     : {sum(facts_per_q)/len(facts_per_q):.1f}")
-    print(f"  Min / Max supporting facts : {min(facts_per_q)} / {max(facts_per_q)}")
+    logger.info(f"\n[loader] Dataset stats:")
+    logger.info(f"  Total questions            : {len(samples)}")
+    logger.info(f"  Tuning sample              : {TUNING_SAMPLE}")
+    logger.info(f"  Avg supporting facts/q     : {sum(facts_per_q)/len(facts_per_q):.1f}")
+    logger.info(f"  Min / Max supporting facts : {min(facts_per_q)} / {max(facts_per_q)}")
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
@@ -232,7 +235,7 @@ def main():
 
     samples = download_hotpotqa(raw_dir, force=args.force)
     _validate_sample(samples[0])
-    print("[loader] Sample structure validated ✓")
+    logger.info("[loader] Sample structure validated ✓")
 
     lookup = build_supporting_facts_lookup(samples)
     save_processed(samples, processed_dir, lookup, force=args.force)
@@ -241,4 +244,4 @@ def main():
     if args.preview:
         _print_preview(samples, lookup)
 
-    print("\n[loader] Done. Ready for graph construction.")
+    logger.info("\n[loader] Done. Ready for graph construction.")
