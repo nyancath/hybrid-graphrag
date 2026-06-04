@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # EMBED_MODEL
     embed_model: str = "mxbai-embed-large"
 
+    # EMBED_API_KEY — set to a real key when hitting hosted OpenAI;
+    # "ollama" is a placeholder accepted by Ollama / vLLM / LiteLLM.
+    embed_api_key: str = "ollama"
+
     # SYNONYM_THRESHOLD
     synonym_threshold: float = 0.8
 
