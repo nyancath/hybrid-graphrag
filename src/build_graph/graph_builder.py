@@ -32,7 +32,7 @@ import nltk
 import argparse
 
 from nltk.corpus import stopwords
-from src.clients.embedder import get_embed_fn
+from src.clients.embedder import EmbeddingProvider, get_embedder
 from src.settings import settings
 from src.logger import get_logger
 
@@ -114,7 +114,7 @@ def build_graph(triples_path: Path) -> nx.MultiDiGraph:
 
 def add_synonym_edges(
     G: nx.MultiDiGraph,
-    embed_fn,
+    embedder: EmbeddingProvider,
     threshold: float = 0.8,
     batch_size: int = 512,
 ) -> nx.MultiDiGraph:
@@ -129,8 +129,7 @@ def add_synonym_edges(
 
     Args:
         G         : graph from build_graph()
-        embed_fn  : callable (list[str]) -> np.ndarray of shape (N, d),
-                    returned by embedder.get_embed_fn()
+        embedder  : any EmbeddingProvider — typically returned by clients.embedder.get_embedder()
         threshold : cosine similarity cutoff above which two nodes are considered synonyms
         batch_size: number of nodes to embed per API call and to process per similarity batch
 
@@ -143,7 +142,7 @@ def add_synonym_edges(
     all_vecs = []
     for i in tqdm(range(0, len(nodes), batch_size), desc="Embedding nodes"):
         batch = nodes[i : i + batch_size]
-        vecs  = embed_fn(batch)
+        vecs  = embedder.embed(batch)
         all_vecs.append(vecs)
 
     mat = np.vstack(all_vecs)
@@ -270,7 +269,7 @@ def main():
     logger.info(f"[graph_builder] Output  : {graph_path}\n")
 
     G = build_graph(triples_path)
-    G = add_synonym_edges(G, embed_fn=get_embed_fn(), threshold=settings.synonym_threshold)
+    G = add_synonym_edges(G, embedder=get_embedder(), threshold=settings.synonym_threshold)
     save_graph(G, graph_path)
 
     if args.save_json:
