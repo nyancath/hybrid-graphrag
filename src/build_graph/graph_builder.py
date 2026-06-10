@@ -259,11 +259,26 @@ def main():
         default=False,
         help="Also save a human-readable JSON version (for debugging small runs only)"
     )
+    parser.add_argument(
+        "--triples-path",
+        type=str,
+        default=None,
+        help="Path to triples JSONL file. If not specified, finds the latest matching file."
+    )
     args = parser.parse_args()
 
     suffix       = f"_{args.samples}" if args.samples else f"_{args.split}"
-    triples_path = settings.data_dir / "hotpotqa" / "triples" / f"triples{suffix}.jsonl"
     graph_path   = settings.data_dir / "hotpotqa" / "graph"  / f"graph{suffix}.pkl"
+
+    if args.triples_path:
+        triples_path = Path(args.triples_path)
+    else:
+        triples_dir = settings.data_dir / "hotpotqa" / "triples"
+        matching_files = sorted(triples_dir.glob(f"triples{suffix}*.jsonl"), key=lambda p: p.stat().st_mtime)
+        if matching_files:
+            triples_path = matching_files[-1]
+        else:
+            triples_path = triples_dir / f"triples{suffix}.jsonl"
 
     logger.info(f"[graph_builder] Triples : {triples_path}")
     logger.info(f"[graph_builder] Output  : {graph_path}\n")

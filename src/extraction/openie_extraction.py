@@ -85,9 +85,11 @@ def _parse_openie(raw: str) -> list[list[str]]:
         return []
     if isinstance(data, dict):
         keys = list(data.keys())
+        if "triples" not in data:
+            logger.warning(f"[openie] WARNING: missing 'triples' key. Keys found: {keys}")
+        elif not data["triples"]:
+            logger.warning(f"[openie] WARNING: empty 'triples' list. Other keys: {[k for k in keys if k != 'triples']}")
         data = data.get("triples", [])
-        if not data:
-            logger.warning(f"[openie] WARNING: no 'triples' key. Keys found: {keys}")
     triples = []
     for item in data:
         if isinstance(item, list) and len(item) == 3:
