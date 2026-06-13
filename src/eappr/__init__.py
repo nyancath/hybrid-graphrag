@@ -23,13 +23,13 @@ Quickstart
 from .entropy import EntropyCutoffResult, entropy_cutoff
 from .pipeline import Phase1Config, Phase1Pipeline, Phase1Result
 from .ppr import compute_ppr
-from .recovery import RecoveryResult, one_hop_recovery
+from .recovery import RecoveryResult, multi_hop_recovery
 
 __all__ = [
     "compute_ppr",
     "entropy_cutoff",
     "EntropyCutoffResult",
-    "one_hop_recovery",
+    "multi_hop_recovery",
     "RecoveryResult",
     "Phase1Config",
     "Phase1Pipeline",

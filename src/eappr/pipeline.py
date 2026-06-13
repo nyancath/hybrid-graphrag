@@ -6,7 +6,7 @@ End-to-end runner for paper §III-A "Global Pruning via Entropy-Aware Personaliz
 
     1. :func:`ppr.compute_ppr`          — Personalized PageRank
     2. :func:`entropy.entropy_cutoff`   — entropy-aware dynamic cutoff → C_{k-1}
-    3. :func:`recovery.one_hop_recovery`— one-hop bridge recovery → working subgraph C⁺
+    3. :func:`recovery.multi_hop_recovery`— m-hop bridge recovery (m=1 default) → working subgraph C⁺
 
 into a single ``Phase1Pipeline.run`` call. The :class:`Phase1Result` returned is the exact contract Phase 2 (VGBS)
 consumes:
@@ -25,13 +25,13 @@ A static helper :func:`Phase1Pipeline.to_phase2_adapter` constructs a ready-to-u
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Hashable, Iterable
+from typing import Any, Hashable, Iterable
 
 from ..graph import DictGraphAdapter, GraphAdapter
 
 from .entropy import entropy_cutoff
 from .ppr import compute_ppr
-from .recovery import one_hop_recovery
+from .recovery import multi_hop_recovery
 
 
 NodeId = Hashable
@@ -72,8 +72,8 @@ class Phase1Result:
     """Output of :meth:`Phase1Pipeline.run`. Directly consumable by VGBS."""
     seeds: list[NodeId]
     candidate_nodes: list[NodeId]       # C_{k-1}, descending by π* (the entropy core)
-    working_nodes: list[NodeId]         # C⁺ = C_{k-1} ∪ N₁(C_{k-1}), Phase 2 input
-    recovered_nodes: list[NodeId]       # N₁(C_{k-1}) \ C_{k-1}, the recovered bridges
+    working_nodes: list[NodeId]         # C⁺ = C_{k-1} ∪ N_{m}(C_{k-1}), Phase 2 input
+    recovered_nodes: list[NodeId]       # N_{m}(C_{k-1}) \ C_{k-1}, the recovered bridges
     ppr_global: dict[NodeId, float]     # full π* over V (for diagnostics)
     ppr_local: dict[NodeId, float]      # p_j over C_{k-1} (diagnostic; sums to 1)
     working_ppr: dict[NodeId, float]    # global π* restricted to C⁺ (Phase 2 input; re-normalized downstream)
@@ -81,7 +81,7 @@ class Phase1Result:
     mass_trace: list[float]             # P_k    examined during cutoff
     cutoff_k: int
     cutoff_reason: str                  # entropy_spike / mass_saturation / exhausted
-    stats: dict[str, float] = field(default_factory=dict)
+    stats: dict[str, Any] = field(default_factory=dict)  # telemetry bag: counts (int) + masses/ratios (float)
 
     # -- presentation -------------------------------------------------------
 
@@ -157,7 +157,7 @@ class Phase1Pipeline:
         )
 
         # ─── §III-A-4: One-hop recovery → working subgraph C⁺ ────────────
-        rec = one_hop_recovery(
+        rec = multi_hop_recovery(
             graph,
             cut.candidate_nodes,
             ppr_global,
@@ -166,16 +166,16 @@ class Phase1Pipeline:
 
         retained_mass = sum(ppr_global.get(n, 0.0) for n in cut.candidate_nodes)
         working_mass  = sum(rec.working_ppr.values())
-        stats: dict[str, float] = {}
+        stats: dict[str, Any] = {}
         stats.update(ppr_stats)
-        stats["full_graph_size"] = float(len(ppr_global))
-        stats["subgraph_size"]   = float(len(cut.candidate_nodes))
+        stats["full_graph_size"] = len(ppr_global)
+        stats["subgraph_size"]   = len(cut.candidate_nodes)
         stats["retained_mass"]   = float(retained_mass)
         stats["compression_ratio"] = (
             float(len(cut.candidate_nodes) / max(len(ppr_global), 1))
         )
-        stats["recovered_count"] = float(len(rec.recovered_nodes))
-        stats["working_size"]    = float(len(rec.working_nodes))
+        stats["recovered_count"] = len(rec.recovered_nodes)
+        stats["working_size"]    = len(rec.working_nodes)
         stats["working_mass"]    = float(working_mass)
 
         return Phase1Result(

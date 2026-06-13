@@ -41,12 +41,12 @@ NodeId = Hashable
 
 @dataclass
 class RecoveryResult:
-    """Output of :func:`one_hop_recovery`.
+    """Output of :func:`multi_hop_recovery`.
 
     Attributes:
-        working_nodes (list[NodeId]): C⁺ = C_{k-1} ∪ N₁(C_{k-1}). Core nodes first (preserving the entropy-cutoff
+        working_nodes (list[NodeId]): C⁺ = C_{k-1} ∪ N_{m}(C_{k-1}). Core nodes first (preserving the entropy-cutoff
             π*-descending order), then recovered nodes ordered by π* descending.
-        recovered_nodes (list[NodeId]): N₁(C_{k-1}) \\ C_{k-1} — the bridges added by expansion, π* descending.
+        recovered_nodes (list[NodeId]): N_{m}(C_{k-1}) \\ C_{k-1} — the bridges added by expansion, π* descending.
         working_ppr (dict[NodeId, float]): Global π* restricted to C⁺ (raw, not re-normalized). Phase 2 normalizes
             this over C⁺ before interpolation. Defines ``get_ppr_score`` for the Phase 2 adapter.
     """
@@ -55,7 +55,7 @@ class RecoveryResult:
     working_ppr: dict[NodeId, float]
 
 
-def one_hop_recovery(
+def multi_hop_recovery(
     graph: GraphAdapter,
     candidate_nodes: Iterable[NodeId],
     ppr_global: dict[NodeId, float],
@@ -103,4 +103,4 @@ def one_hop_recovery(
     )
 
 
-__all__ = ["RecoveryResult", "one_hop_recovery"]
+__all__ = ["RecoveryResult", "multi_hop_recovery"]
