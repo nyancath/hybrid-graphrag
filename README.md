@@ -314,7 +314,6 @@ All settings live in `.env` and are loaded via `settings.py`:
 | `LLM_BASE_URL` | Endpoint for the LLM |
 | `EMBED_MODEL` | Model used for node embeddings and synonym merging |
 | `EMBED_BASE_URL` | Endpoint for the embedding model |
-| `SYNONYM_THRESHOLD` | Cosine similarity cutoff for merging synonym nodes |
 
 ---
 

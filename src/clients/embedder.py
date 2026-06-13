@@ -4,7 +4,7 @@ clients/embedder.py
 Project-wide embedding layer.
 
 Defines the :class:`EmbeddingProvider` Protocol (consumed by VGBS, the
-graph-builder's synonym-edge step, and any future stage) and four concrete
+graph-builder's synonym finding step, and any future stage) and four concrete
 implementations:
 
     * :class:`DeterministicHashEmbedder`   — toy / plumbing-only

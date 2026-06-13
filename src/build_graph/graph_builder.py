@@ -5,7 +5,7 @@ HippoRAG-style phrase-level KG with question_ids[] on nodes.
 No passage nodes. No passage edges. Just:
   - phrase nodes (with question_ids, embedding)
   - relation edges
-  - synonym merging (cosine sim >= SYNONYM_THRESHOLD)
+  - synonym merging (cosine sim >= SYNONYM_THRESHOLD collapses nodes in-place)
 
 Data Flow:
   Input:  {data_dir}/hotpotqa/triples/triples_*.jsonl
@@ -22,6 +22,8 @@ Usage:
 
 import json
 import pickle
+import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import networkx as nx
@@ -50,24 +52,50 @@ PRONOUNS = {
 INVALID_NODES = STOP_WORDS | PRONOUNS
 
 # ---------------------------------------------------------------------------
+# Config
+# ---------------------------------------------------------------------------
+
+@dataclass
+class GraphBuilderConfig:
+    """Hyper-parameters for graph construction and synonym merging.
+
+    Attributes:
+        synonym_threshold (float): Cosine similarity cutoff above which two
+            entity nodes are merged into one. Defaults to ``0.8``.
+        batch_size (int): Number of nodes per embedding API call and per
+            similarity matrix row-batch. Larger values are faster but use
+            more memory. Defaults to ``64``.
+    """
+    synonym_threshold: float = 0.8
+    batch_size: int = 64
+
+
+# ---------------------------------------------------------------------------
 # Text cleaning
 # ---------------------------------------------------------------------------
 
 def _clean_text(text: str) -> str:
     """
     Normalises entity strings extracted from raw text.
-    Replaces Unicode typographic characters with their plain ASCII equivalents:
-    curly double quotes → ", curly single quotes → ', en/em dashes → -.
+    Converts any literal \\uXXXX escape sequences into their real Unicode
+    characters (e.g. P\\u0101li → Pāli, \\u2013 → –) so all characters
+    appear as themselves rather than as raw escape codes. No characters are
+    replaced or removed — the string is left semantically intact.
+
+    Also collapses any runs of whitespace into a single space and strips
+    leading/trailing whitespace.
 
     Args:
         text: raw entity string from a triple
     Returns:
         Cleaned string safe for use as a graph node key.
     """
-    text = text.replace('\u201c', '"').replace('\u201d', '"')
-    text = text.replace('\u2018', "'").replace('\u2019', "'")
-    text = text.replace('\u2013', '-').replace('\u2014', '-')
-    return text.strip()
+    text = re.sub(
+        r'\\u([0-9a-fA-F]{4})',
+        lambda m: chr(int(m.group(1), 16)),
+        text
+    )
+    return ' '.join(text.split())
 
 
 def _is_valid_node(text: str) -> bool:
@@ -196,9 +224,7 @@ def _deduplicate_edges(G: nx.MultiDiGraph) -> nx.MultiDiGraph:
     """
     Removes duplicate edges from the graph, where a duplicate is defined as
     two or more edges sharing the same (source, target, relation) triple.
-    ``edge_type`` is intentionally excluded from the key — a synonym edge and
-    a relation edge between the same pair with the same relation string would
-    also collapse, but that situation cannot arise given the construction logic.
+    All other edge attributes are ignored for the purposes of deduplication.
 
     Called automatically after synonym merging to clean up cases like::
 
@@ -235,8 +261,7 @@ def _deduplicate_edges(G: nx.MultiDiGraph) -> nx.MultiDiGraph:
 def merge_synonym_nodes(
     G: nx.MultiDiGraph,
     embedder: EmbeddingProvider,
-    threshold: float = 0.8,
-    batch_size: int = 512,
+    config: GraphBuilderConfig = GraphBuilderConfig(),
 ) -> nx.MultiDiGraph:
     """
     Embeds all phrase nodes and merges any two nodes whose cosine similarity
@@ -261,17 +286,18 @@ def merge_synonym_nodes(
     No synonym edges are added to the graph.
 
     Args:
-        G         : graph from build_graph()
-        embedder  : any EmbeddingProvider returned by clients.embedder.get_embedder()
-        threshold : cosine similarity cutoff for merging two nodes
-        batch_size: nodes per embedding API call and per similarity batch
+        G       : graph from build_graph()
+        embedder: any EmbeddingProvider returned by clients.embedder.get_embedder()
+        config  : GraphBuilderConfig controlling threshold and batch size
 
     Returns:
         The same graph G with synonym nodes merged in-place.
     """
-    nodes = list(G.nodes())
-    n     = len(nodes)
+    nodes      = list(G.nodes())
+    n          = len(nodes)
     node_index = {node: i for i, node in enumerate(nodes)}
+    threshold  = config.synonym_threshold
+    batch_size = config.batch_size
 
     # ------------------------------------------------------------------
     # 1. Embed all nodes
@@ -322,7 +348,7 @@ def merge_synonym_nodes(
     merged_count = 0
     for root, members in tqdm(multi_clusters.items(), desc="Merging synonym nodes"):
         # Elect canonical: longest string, alphabetical tie-break
-        canonical = max(members, key=lambda x: (len(x), x))
+        canonical = min(members, key=lambda x: (-len(x), x))
 
         non_canonical = members - {canonical}
 
@@ -335,15 +361,15 @@ def merge_synonym_nodes(
         # Redirect all edges from non-canonical nodes to canonical
         for nm in non_canonical:
             # Incoming edges to nm  →  incoming to canonical
-            for pred, _, key, data in list(G.in_edges(nm, keys=True, data=True)):
-                src = canonical if pred == nm else pred
-                if not (src == canonical and canonical == canonical):
-                    G.add_edge(src, canonical, **data)
+            for pred, _, _, data in list(G.in_edges(nm, keys=True, data=True)):
+                if pred != canonical:
+                    G.add_edge(pred, canonical, **data)
 
             # Outgoing edges from nm  →  outgoing from canonical
-            for _, succ, key, data in list(G.out_edges(nm, keys=True, data=True)):
+            for _, succ, _, data in list(G.out_edges(nm, keys=True, data=True)):
                 dst = canonical if succ == nm else succ
-                G.add_edge(canonical, dst, **data)
+                if dst != canonical:
+                    G.add_edge(canonical, dst, **data)
 
             G.remove_node(nm)
             merged_count += 1
@@ -496,8 +522,7 @@ def main():
     G = merge_synonym_nodes(
         G,
         embedder=get_embedder(),
-        threshold=settings.synonym_threshold,
-        batch_size=16,
+        config=GraphBuilderConfig(),
     )
     save_graph(G, graph_path)
 
