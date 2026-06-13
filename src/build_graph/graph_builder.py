@@ -224,7 +224,6 @@ def _deduplicate_edges(G: nx.MultiDiGraph) -> nx.MultiDiGraph:
     """
     Removes duplicate edges from the graph, where a duplicate is defined as
     two or more edges sharing the same (source, target, relation) triple.
-    All other edge attributes are ignored for the purposes of deduplication.
 
     Called automatically after synonym merging to clean up cases like::
 

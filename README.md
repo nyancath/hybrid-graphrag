@@ -34,7 +34,7 @@ In two separate terminals, serve the LLM and embedding model using vLLM:
 # Terminal 1 — LLM for NER + OpenIE extraction
 vllm serve <your-llm-model> --port 8000
 
-# Terminal 2 — Embedding model for synonym merging
+# Terminal 2 — Embedding model
 vllm serve <your-embed-model> --port 8001 --task embed
 ```
 
