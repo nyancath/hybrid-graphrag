@@ -3,9 +3,9 @@ graph_builder.py
 ================
 HippoRAG-style phrase-level KG with question_ids[] on nodes.
 No passage nodes. No passage edges. Just:
-  - phrase nodes (with question_ids)
+  - phrase nodes (with question_ids, embedding)
   - relation edges
-  - synonym edges (cosine sim >= SYNONYM_THRESHOLD)
+  - synonym merging (cosine sim >= SYNONYM_THRESHOLD)
 
 Data Flow:
   Input:  {data_dir}/hotpotqa/triples/triples_*.jsonl
@@ -28,7 +28,7 @@ import networkx as nx
 import numpy as np
 from tqdm import tqdm
 
-import nltk    
+import nltk
 import argparse
 
 from nltk.corpus import stopwords
@@ -49,20 +49,86 @@ PRONOUNS = {
 
 INVALID_NODES = STOP_WORDS | PRONOUNS
 
+# ---------------------------------------------------------------------------
+# Text cleaning
+# ---------------------------------------------------------------------------
+
+def _clean_text(text: str) -> str:
+    """
+    Normalises entity strings extracted from raw text.
+    Replaces Unicode typographic characters with their plain ASCII equivalents:
+    curly double quotes → ", curly single quotes → ', en/em dashes → -.
+
+    Args:
+        text: raw entity string from a triple
+    Returns:
+        Cleaned string safe for use as a graph node key.
+    """
+    text = text.replace('\u201c', '"').replace('\u201d', '"')
+    text = text.replace('\u2018', "'").replace('\u2019', "'")
+    text = text.replace('\u2013', '-').replace('\u2014', '-')
+    return text.strip()
+
 
 def _is_valid_node(text: str) -> bool:
     """
     Checks whether a string is a valid graph node by rejecting English stopwords
     and pronouns. Prevents low-quality nodes from polluting the graph and
-    distorting PPR score distribution.    
+    distorting PPR score distribution.
 
     Args:
-        text: entity string to validate
+        text: entity string to validate (should already be cleaned)
     Returns:
         True if the string is a valid entity node, False if it should be dropped.
     """
     return text.lower().strip() not in INVALID_NODES
 
+
+# ---------------------------------------------------------------------------
+# Union-Find for synonym clustering
+# ---------------------------------------------------------------------------
+
+class _UnionFind:
+    """
+    Lightweight Union-Find (disjoint-set) structure used to group synonym
+    nodes into clusters before merging them in the graph.
+
+    Uses union by size (attach smaller tree under larger) combined with
+    path compression (halving) for near-constant time per operation.
+    """
+
+    def __init__(self, items):
+        self._parent = {x: x for x in items}
+        self._size   = {x: 1 for x in items}
+
+    def find(self, x):
+        while self._parent[x] != x:
+            self._parent[x] = self._parent[self._parent[x]]  # path compression
+            x = self._parent[x]
+        return x
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return
+        # Attach smaller tree under larger tree
+        if self._size[ra] < self._size[rb]:
+            ra, rb = rb, ra
+        self._parent[rb] = ra
+        self._size[ra] += self._size[rb]
+
+    def clusters(self):
+        """Returns a dict mapping canonical root → set of all members."""
+        groups: dict[str, set] = {}
+        for x in self._parent:
+            root = self.find(x)
+            groups.setdefault(root, set()).add(x)
+        return groups
+
+
+# ---------------------------------------------------------------------------
+# Graph construction
+# ---------------------------------------------------------------------------
 
 def build_graph(triples_path: Path) -> nx.MultiDiGraph:
     """
@@ -71,12 +137,15 @@ def build_graph(triples_path: Path) -> nx.MultiDiGraph:
     relation edge. Nodes with invalid text (stopwords, pronouns) are skipped
     along with their triples.
 
+    Entity strings are cleaned via _clean_text() before being added, so curly
+    quotes, en-dashes, and em-dashes are normalised away at ingestion time.
+
     question_ids are only attributed to nodes when the source triple comes from
     a supporting sentence (is_supporting=True). Non-supporting triples still
     contribute edges for graph connectivity but do not affect question_ids.
 
-    Node attrs : question_ids (set[str])
-    Edge attrs : relation (str), edge_type="relation"    
+    Node attrs : question_ids (set[str]), embedding (None — filled later)
+    Edge attrs : relation (str)
 
     Args:
         triples_path: path to the JSONL file produced by openie_extractor.py
@@ -93,86 +162,219 @@ def build_graph(triples_path: Path) -> nx.MultiDiGraph:
             is_supporting = record["is_supporting"]
             triples       = record["triples"]
 
-            for s, r, o in triples:
+            for s_raw, r_raw, o_raw in triples:
+                s = _clean_text(s_raw)
+                r = _clean_text(r_raw)
+                o = _clean_text(o_raw)
+
+                if not s or not o:
+                    continue
                 if not _is_valid_node(s) or not _is_valid_node(o):
                     continue
+
                 if not G.has_node(s):
-                    G.add_node(s, question_ids=set())
+                    G.add_node(s, question_ids=set(), embedding=None)
                 if not G.has_node(o):
-                    G.add_node(o, question_ids=set())
+                    G.add_node(o, question_ids=set(), embedding=None)
 
                 if is_supporting:
                     G.nodes[s]["question_ids"].add(qid)
                     G.nodes[o]["question_ids"].add(qid)
 
-                G.add_edge(s, o, relation=r, edge_type="relation")
+                G.add_edge(s, o, relation=r)
 
     logger.info(f"[graph_builder] Nodes: {G.number_of_nodes():,}")
     logger.info(f"[graph_builder] Relation edges: {G.number_of_edges():,}")
     return G
 
 
-def add_synonym_edges(
+# ---------------------------------------------------------------------------
+# Edge deduplication
+# ---------------------------------------------------------------------------
+
+def _deduplicate_edges(G: nx.MultiDiGraph) -> nx.MultiDiGraph:
+    """
+    Removes duplicate edges from the graph, where a duplicate is defined as
+    two or more edges sharing the same (source, target, relation) triple.
+    ``edge_type`` is intentionally excluded from the key — a synonym edge and
+    a relation edge between the same pair with the same relation string would
+    also collapse, but that situation cannot arise given the construction logic.
+
+    Called automatically after synonym merging to clean up cases like::
+
+        A -r-> B   (from original triple)
+        A -r-> B   (redirected from a merged synonym node)
+
+    Args:
+        G: graph that may contain parallel duplicate edges
+
+    Returns:
+        The same graph G with duplicate edges removed in-place. All node
+        attributes are preserved intact.
+    """
+    seen: set[tuple] = set()
+    to_remove: list[tuple] = []          # (u, v, key)
+
+    for u, v, key, data in G.edges(keys=True, data=True):
+        sig = (u, v, data.get("relation", ""))
+        if sig in seen:
+            to_remove.append((u, v, key))
+        else:
+            seen.add(sig)
+
+    G.remove_edges_from(to_remove)
+    if to_remove:
+        logger.info(f"[graph_builder] Duplicate edges removed: {len(to_remove):,}")
+    return G
+
+
+# ---------------------------------------------------------------------------
+# Synonym merging
+# ---------------------------------------------------------------------------
+
+def merge_synonym_nodes(
     G: nx.MultiDiGraph,
     embedder: EmbeddingProvider,
     threshold: float = 0.8,
     batch_size: int = 512,
 ) -> nx.MultiDiGraph:
     """
-    Embeds all phrase nodes and adds undirected synonym edges between any two nodes
-    whose embedding cosine similarity meets or exceeds the threshold. Both directions
-    are stored so synonym edges behave as undirected during traversal.
+    Embeds all phrase nodes and merges any two nodes whose cosine similarity
+    meets or exceeds *threshold* into a single canonical node.
 
-    Processes the similarity matrix in row batches to avoid OOM on large graphs.
+    Merging strategy
+    ----------------
+    1. Embed all nodes in batches.
+    2. Build a full cosine-similarity matrix (in row-batches to avoid OOM).
+    3. Use Union-Find to cluster all synonym pairs transitively.
+    4. For each cluster, elect the **longest** node string as the canonical
+       representative (longest tends to be the most descriptive; ties broken
+       alphabetically for determinism).
+    5. Redirect every edge that touched a non-canonical node to the canonical
+       one, then remove the non-canonical nodes.
+    6. Store the canonical node's embedding vector as ``node["embedding"]``
+       (np.ndarray, shape [D,], unit-normalised).  Embeddings of merged
+       members are discarded — only the surviving node's vector is kept.
 
-    Edge attrs : edge_type="synonym"
+    Node attrs updated : question_ids (union of all merged members),
+                         embedding (np.ndarray for canonical node)
+    No synonym edges are added to the graph.
 
     Args:
         G         : graph from build_graph()
-        embedder  : any EmbeddingProvider — typically returned by clients.embedder.get_embedder()
-        threshold : cosine similarity cutoff above which two nodes are considered synonyms
-        batch_size: number of nodes to embed per API call and to process per similarity batch
-
+        embedder  : any EmbeddingProvider returned by clients.embedder.get_embedder()
+        threshold : cosine similarity cutoff for merging two nodes
+        batch_size: nodes per embedding API call and per similarity batch
 
     Returns:
-        The same graph G with synonym edges added in-place.
+        The same graph G with synonym nodes merged in-place.
     """
     nodes = list(G.nodes())
+    n     = len(nodes)
+    node_index = {node: i for i, node in enumerate(nodes)}
 
+    # ------------------------------------------------------------------
+    # 1. Embed all nodes
+    # ------------------------------------------------------------------
     all_vecs = []
-    for i in tqdm(range(0, len(nodes), batch_size), desc="Embedding nodes"):
+    for i in tqdm(range(0, n, batch_size), desc="Embedding nodes"):
         batch = nodes[i : i + batch_size]
         vecs  = embedder.embed(batch)
         all_vecs.append(vecs)
 
-    mat = np.vstack(all_vecs)
+    mat = np.vstack(all_vecs).astype(np.float32)          # shape [N, D]
 
+    # Unit-normalise for cosine similarity via dot product
     norms = np.linalg.norm(mat, axis=1, keepdims=True)
     norms[norms == 0] = 1e-9
-    mat = mat / norms
+    mat_normed = mat / norms                               # shape [N, D]
 
-    added = 0
-    for i in tqdm(range(0, len(nodes), batch_size), desc="Adding synonym edges"):
-        sims       = mat[i : i + batch_size] @ mat.T
+    # ------------------------------------------------------------------
+    # 2. Find synonym pairs and cluster with Union-Find
+    # ------------------------------------------------------------------
+    uf = _UnionFind(nodes)
+
+    synonym_pairs = 0
+    for i in tqdm(range(0, n, batch_size), desc="Finding synonyms"):
+        sims       = mat_normed[i : i + batch_size] @ mat_normed.T  # [B, N]
         rows, cols = np.where(sims >= threshold)
 
         for local_r, c in zip(rows, cols):
             global_r = i + local_r
-            if global_r >= c:
+            if global_r >= c:          # upper-triangle only, skip self
                 continue
-            u, v = nodes[global_r], nodes[c]
-            G.add_edge(u, v, edge_type="synonym")
-            G.add_edge(v, u, edge_type="synonym")
-            added += 1
+            uf.union(nodes[global_r], nodes[c])
+            synonym_pairs += 1
 
-    logger.info(f"[graph_builder] Synonym edges added: {added:,}")
+    logger.info(f"[graph_builder] Synonym pairs found : {synonym_pairs:,}")
+
+    # ------------------------------------------------------------------
+    # 3. Build clusters and elect canonical nodes
+    # ------------------------------------------------------------------
+    clusters = uf.clusters()
+
+    # Only process clusters with more than one member
+    multi_clusters = {root: members for root, members in clusters.items()
+                      if len(members) > 1}
+
+    logger.info(f"[graph_builder] Synonym clusters (size>1): {len(multi_clusters):,}")
+
+    merged_count = 0
+    for root, members in tqdm(multi_clusters.items(), desc="Merging synonym nodes"):
+        # Elect canonical: longest string, alphabetical tie-break
+        canonical = max(members, key=lambda x: (len(x), x))
+
+        non_canonical = members - {canonical}
+
+        # Union question_ids into canonical
+        merged_qids: set[str] = G.nodes[canonical]["question_ids"].copy()
+        for nm in non_canonical:
+            merged_qids |= G.nodes[nm]["question_ids"]
+        G.nodes[canonical]["question_ids"] = merged_qids
+
+        # Redirect all edges from non-canonical nodes to canonical
+        for nm in non_canonical:
+            # Incoming edges to nm  →  incoming to canonical
+            for pred, _, key, data in list(G.in_edges(nm, keys=True, data=True)):
+                src = canonical if pred == nm else pred
+                if not (src == canonical and canonical == canonical):
+                    G.add_edge(src, canonical, **data)
+
+            # Outgoing edges from nm  →  outgoing from canonical
+            for _, succ, key, data in list(G.out_edges(nm, keys=True, data=True)):
+                dst = canonical if succ == nm else succ
+                G.add_edge(canonical, dst, **data)
+
+            G.remove_node(nm)
+            merged_count += 1
+
+    logger.info(f"[graph_builder] Nodes merged away : {merged_count:,}")
+    logger.info(f"[graph_builder] Nodes after merge : {G.number_of_nodes():,}")
+
+    # ------------------------------------------------------------------
+    # 4. Deduplicate edges — keep one (u, v, relation) triple, drop extras
+    # ------------------------------------------------------------------
+    G = _deduplicate_edges(G)
+
+    # ------------------------------------------------------------------
+    # 5. Store embeddings on surviving nodes
+    # ------------------------------------------------------------------
+    surviving_nodes = list(G.nodes())
+    for node in tqdm(surviving_nodes, desc="Storing node embeddings"):
+        G.nodes[node]["embedding"] = mat_normed[node_index[node]]
+
+    logger.info(f"[graph_builder] Embeddings stored on {len(surviving_nodes):,} nodes")
     return G
 
+
+# ---------------------------------------------------------------------------
+# Serialisation helpers
+# ---------------------------------------------------------------------------
 
 def save_graph(G: nx.MultiDiGraph, path: Path):
     """
     Serializes the full graph object to disk as a pickle file.
-    Creates parent directories if they do not exist.  
+    Creates parent directories if they do not exist.
 
     Args:
         G   : built graph to save
@@ -189,7 +391,7 @@ def save_graph(G: nx.MultiDiGraph, path: Path):
 
 def load_graph(path: Path) -> nx.MultiDiGraph:
     """
-    Deserializes and returns the graph object from disk.  
+    Deserializes and returns the graph object from disk.
 
     Args:
         path: path to a pickle file produced by save_graph()
@@ -205,6 +407,7 @@ def save_graph_json(G: nx.MultiDiGraph, path: Path):
     """
     Saves the graph as a human-readable JSON file for inspection and debugging.
     Not intended for use in the pipeline — use save_graph/load_graph for that.
+    Embeddings are omitted from JSON output (too large; use pickle for those).
     Creates parent directories if they do not exist.
 
     Args:
@@ -221,6 +424,7 @@ def save_graph_json(G: nx.MultiDiGraph, path: Path):
             {
                 "id": n,
                 "question_ids": list(G.nodes[n]["question_ids"]),
+                # embeddings omitted — use pickle for full fidelity
             }
             for n in G.nodes()
         ],
@@ -229,7 +433,6 @@ def save_graph_json(G: nx.MultiDiGraph, path: Path):
                 "source": u,
                 "target": v,
                 "relation": d.get("relation", ""),
-                "edge_type": d.get("edge_type", ""),
             }
             for u, v, d in G.edges(data=True)
         ],
@@ -239,6 +442,10 @@ def save_graph_json(G: nx.MultiDiGraph, path: Path):
         json.dump(data, f, indent=2, ensure_ascii=False)
     logger.info(f"[graph_builder] JSON saved → {path}")
 
+
+# ---------------------------------------------------------------------------
+# CLI entry point
+# ---------------------------------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser()
@@ -268,23 +475,30 @@ def main():
     args = parser.parse_args()
 
     suffix       = f"_{args.samples}" if args.samples else f"_{args.split}"
-    graph_path   = settings.data_dir / "hotpotqa" / "graph"  / f"graph{suffix}.pkl"
+    graph_path   = settings.data_dir / "hotpotqa" / "graph" / f"graph{suffix}.pkl"
+    triples_dir  = settings.data_dir / "hotpotqa" / "triples"
 
     if args.triples_path:
         triples_path = Path(args.triples_path)
+    elif args.samples:
+        triples_path = triples_dir / f"triples{suffix}.jsonl"
     else:
-        triples_dir = settings.data_dir / "hotpotqa" / "triples"
-        matching_files = sorted(triples_dir.glob(f"triples{suffix}*.jsonl"), key=lambda p: p.stat().st_mtime)
-        if matching_files:
-            triples_path = matching_files[-1]
-        else:
-            triples_path = triples_dir / f"triples{suffix}.jsonl"
+        matching_files = sorted(
+            triples_dir.glob(f"triples{suffix}*.jsonl"),
+            key=lambda p: p.stat().st_mtime,
+        )
+        triples_path = matching_files[-1] if matching_files else triples_dir / f"triples{suffix}.jsonl"
 
     logger.info(f"[graph_builder] Triples : {triples_path}")
     logger.info(f"[graph_builder] Output  : {graph_path}\n")
 
     G = build_graph(triples_path)
-    G = add_synonym_edges(G, embedder=get_embedder(), threshold=settings.synonym_threshold)
+    G = merge_synonym_nodes(
+        G,
+        embedder=get_embedder(),
+        threshold=settings.synonym_threshold,
+        batch_size=16,
+    )
     save_graph(G, graph_path)
 
     if args.save_json:

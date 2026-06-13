@@ -34,7 +34,7 @@ In two separate terminals, serve the LLM and embedding model using vLLM:
 # Terminal 1 — LLM for NER + OpenIE extraction
 vllm serve <your-llm-model> --port 8000
 
-# Terminal 2 — Embedding model for synonym edges
+# Terminal 2 — Embedding model for synonym merging
 vllm serve <your-embed-model> --port 8001 --task embed
 ```
 
@@ -132,7 +132,7 @@ a two-step LLM pipeline. Outputs one JSONL record per sentence.
 ```bash
 run-extractor --split tuning          # 200 questions
 run-extractor --split full            # all 7405 questions
-run-extractor --samples 10   # quick test (10 questions)
+run-extractor --samples 10            # quick test (10 questions)
 ```
 
 ### Two-step extraction
@@ -197,29 +197,34 @@ A pronoun-aware substring filter removes these:
 **Entry point:** `build-graph`
 
 Consumes the JSONL triples and builds a phrase-level knowledge graph. Every entity node
-carries a `question_ids` set for precision evaluation during retrieval.
+carries a `question_ids` set for precision evaluation during retrieval and an `embedding`
+vector for downstream use.
 
 ```bash
 build-graph --split tuning
 build-graph --split full
-build-graph --samples 10 
-build-graph --samples 10 --save-json    # small test + human-readable output
+build-graph --samples 10
+build-graph --samples 10 --save-json                      # small test + human-readable output
+build-graph --triples-path /path/to/triples.jsonl         # use a specific triples file
+build-graph --split (tuning / full)                       # defaults to most recently modified triples_(tuning/full)*.jsonl
 ```
 
 ### Graph structure
 
-**Nodes** — one node per unique entity string
+**Nodes** — one node per unique entity string after synonym merging
 
 | Attribute | Type | Description |
 |---|---|---|
-| `question_ids` | `set[str]` | All question IDs for which this entity appeared in a supporting sentence |
+| `question_ids` | `set[str]` | All question IDs for which this entity appeared in a supporting sentence. Unioned across all synonym members at merge time. |
+| `embedding` | `np.ndarray` | Unit-normalised embedding vector of the node string (shape `[D,]`). Stored for downstream retrieval use. |
 
-**Edges** — two types
+**Edges** — one type only
 
-| `edge_type` | Direction | Description |
-|---|---|---|
-| `"relation"` | Directed | OpenIE triple relation, carries a `relation` string e.g. `"directed"` |
-| `"synonym"` | Undirected (both directions stored) | Cosine similarity ≥ `SYNONYM_THRESHOLD` between entity embeddings |
+| Attribute | Description |
+|---|---|
+| `relation` | OpenIE relation string e.g. `"directed"`, `"born in"` |
+
+All edges are directed. There are no synonym edges — synonymous nodes are merged together rather than linked.
 
 ### How `question_ids` is built
 
@@ -233,11 +238,23 @@ triple from is_supporting=False sentence → edges created, but NO qid added to 
 This ensures `question_ids` reflects genuine relevance — not just co-occurrence in
 any sentence of the paragraph.
 
-### Synonym edges
+### Synonym merging
 
-All entity nodes are embedded and pairs with cosine similarity ≥ `SYNONYM_THRESHOLD`
-get a bidirectional synonym edge. This allows the system to recognize that e.g.
-`"USA"` and `"United States"` refer to the same entity.
+Rather than adding synonym edges, synonymous nodes are collapsed into one canonical node:
+
+1. All entity nodes are embedded in batches
+2. Cosine similarity is computed across all pairs (batched to avoid OOM)
+3. Pairs above `SYNONYM_THRESHOLD` are grouped transitively using Union-Find
+4. Each cluster elects the **longest string** as the canonical node (longest tends to be most descriptive; alphabetical tie-break for determinism)
+5. All edges from non-canonical nodes are redirected to the canonical node
+6. `question_ids` are unioned across all merged members
+7. Duplicate edges with the same `(source, target, relation)` are removed
+
+This means `"USA"` and `"United States of America"` become a single node — the longer string wins — with all their edges and question IDs combined.
+
+### Text cleaning
+
+Entity strings are normalised before entering the graph. Unicode typographic characters are replaced with their plain ASCII equivalents
 
 ### Node filtering
 
@@ -270,20 +287,15 @@ G.nodes["Scott Derrickson"]["question_ids"]          # {"5a8b57f2..."}
 qid = "5a8b57f25542995d1e6f1371"
 qid in G.nodes["Scott Derrickson"]["question_ids"]   # True
 
-# get all outgoing relation edges (for VGBS traversal)
+# get the node's embedding vector
+G.nodes["Scott Derrickson"]["embedding"]             # np.ndarray shape [D,]
+
+# get all outgoing relation edges
 [
     (v, d["relation"])
     for _, v, d in G.out_edges("Scott Derrickson", data=True)
-    if d["edge_type"] == "relation"
 ]
 # [("Doctor Strange", "directed"), ("July 16", "born on"), ...]
-
-# get all synonym neighbours
-[
-    v
-    for _, v, d in G.out_edges("Scott Derrickson", data=True)
-    if d["edge_type"] == "synonym"
-]
 
 # graph stats
 G.number_of_nodes()
@@ -300,9 +312,9 @@ All settings live in `.env` and are loaded via `settings.py`:
 |---|---|
 | `LLM_MODEL` | Model used for NER + OpenIE extraction |
 | `LLM_BASE_URL` | Endpoint for the LLM |
-| `EMBED_MODEL` | Model used for node embeddings |
+| `EMBED_MODEL` | Model used for node embeddings and synonym merging |
 | `EMBED_BASE_URL` | Endpoint for the embedding model |
-| `SYNONYM_THRESHOLD` | Cosine similarity cutoff for synonym edges |
+| `SYNONYM_THRESHOLD` | Cosine similarity cutoff for merging synonym nodes |
 
 ---
 
@@ -314,7 +326,11 @@ All settings live in `.env` and are loaded via `settings.py`:
 | OpenIE granularity | Per sentence | Needed to match `sent_idx` against `supporting_facts` |
 | Graph node types | Phrase nodes only | Output is reasoning paths, not retrieved passages |
 | Node attribute `question_ids[]` | Added to every node | Enables precision evaluation at node level during retrieval |
+| Node attribute `embedding` | Stored on every node | Avoids re-embedding at query time; ready for downstream retrieval |
+| Synonym handling | Merge nodes, not synonym edges | Cleaner graph , no special edge type to handle downstream; `question_ids` and edges are unified into one node |
+| Canonical node election | Longest string wins | Longer entity strings tend to be more descriptive and specific |
 | Synonym threshold | 0.8 | Balances true synonyms against false positives |
+| Edge deduplication | Deduplicate by `(source, target, relation)` | Synonym merging can redirect multiple edges onto the same pair; duplicates add no information |
 | Hallucination filter | Pronoun-aware substring filter | Prevents NER context bleed into per-sentence OpenIE output |
 
 ---
@@ -322,5 +338,5 @@ All settings live in `.env` and are loaded via `settings.py`:
 ## Known Limitations
 
 - Extraction quality directly affects graph quality — malformed triples are dropped but valid triples may also be lost due to the hallucination filter
-- Synonym edge accuracy depends on the embedding model — very short or generic phrases may produce false positive synonym edges; threshold can be raised in `.env` if needed
+- Synonym merge accuracy depends on the embedding model — very short or generic phrases may produce false positive merges; threshold can be raised in `.env` if needed
 - The full 7,405 question run is compute-intensive — expect multi-hour runtime depending on inference speed
