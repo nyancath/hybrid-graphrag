@@ -77,12 +77,15 @@ class GraphBuilderConfig:
 def _clean_text(text: str) -> str:
     """
     Normalises entity strings extracted from raw text.
-    Converts any literal \\uXXXX escape sequences into their real Unicode
-    characters (e.g. P\\u0101li → Pāli, \\u2013 → –) so all characters
-    appear as themselves rather than as raw escape codes. No characters are
-    replaced or removed — the string is left semantically intact.
 
-    Also collapses any runs of whitespace into a single space and strips
+    Two-step process:
+    1. Decode any literal \\uXXXX escape sequences into real Unicode characters.
+       Handles upstream JSON serialised with ensure_ascii=True (e.g. P\\u0101li → Pāli).
+    2. Normalise typographic punctuation to plain ASCII equivalents to prevent
+       duplicate nodes that differ only in quote or dash style.
+       Covers both already-decoded characters and any that survived step 1.
+
+    Also collapses whitespace runs into a single space and strips
     leading/trailing whitespace.
 
     Args:
@@ -90,11 +93,16 @@ def _clean_text(text: str) -> str:
     Returns:
         Cleaned string safe for use as a graph node key.
     """
+    # Step 1 — decode literal \uXXXX sequences
     text = re.sub(
         r'\\u([0-9a-fA-F]{4})',
         lambda m: chr(int(m.group(1), 16)),
         text
     )
+    # Step 2 — normalise typographic punctuation
+    text = text.replace('\u201c', '"').replace('\u201d', '"')   # curly double quotes
+    text = text.replace('\u2018', "'").replace('\u2019', "'")   # curly single quotes
+    text = text.replace('\u2013', '-').replace('\u2014', '-')   # en/em dash
     return ' '.join(text.split())
 
 
