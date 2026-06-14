@@ -5,7 +5,7 @@ HippoRAG-style phrase-level KG with question_ids[] on nodes.
 No passage nodes. No passage edges. Just:
   - phrase nodes (with question_ids, embedding)
   - relation edges
-  - synonym merging (cosine sim >= SYNONYM_THRESHOLD collapses nodes in-place)
+  - synonym merging (cosine sim >= synonym_threshold collapses nodes in-place)
 
 Data Flow:
   Input:  {data_dir}/hotpotqa/triples/triples_*.jsonl

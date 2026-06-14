@@ -50,8 +50,6 @@ LLM_BASE_URL=http://localhost:8000/v1
 
 EMBED_MODEL=<your-embed-model>
 EMBED_BASE_URL=http://localhost:8001/v1
-
-SYNONYM_THRESHOLD=0.8
 ```
 
 ---
@@ -244,7 +242,7 @@ Rather than adding synonym edges, synonymous nodes are collapsed into one canoni
 
 1. All entity nodes are embedded in batches
 2. Cosine similarity is computed across all pairs (batched to avoid OOM)
-3. Pairs above `SYNONYM_THRESHOLD` are grouped transitively using Union-Find
+3. Pairs above `synonym_threshold` are grouped transitively using Union-Find
 4. Each cluster elects the **longest string** as the canonical node (longest tends to be most descriptive; alphabetical tie-break for determinism)
 5. All edges from non-canonical nodes are redirected to the canonical node
 6. `question_ids` are unioned across all merged members
@@ -337,5 +335,5 @@ All settings live in `.env` and are loaded via `settings.py`:
 ## Known Limitations
 
 - Extraction quality directly affects graph quality — malformed triples are dropped but valid triples may also be lost due to the hallucination filter
-- Synonym merge accuracy depends on the embedding model — very short or generic phrases may produce false positive merges; threshold can be raised in `.env` if needed
+- Synonym merge accuracy depends on the embedding model — very short or generic phrases may produce false positive merges; threshold can be raised if needed
 - The full 7,405 question run is compute-intensive — expect multi-hour runtime depending on inference speed
