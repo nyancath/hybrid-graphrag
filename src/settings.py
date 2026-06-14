@@ -37,8 +37,6 @@ class Settings(BaseSettings):
     # "ollama" is a placeholder accepted by Ollama / vLLM / LiteLLM.
     embed_api_key: str = "ollama"
 
-    # SYNONYM_THRESHOLD
-    synonym_threshold: float = 0.8
 
 
 settings = Settings()
