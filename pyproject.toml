@@ -16,6 +16,8 @@ dependencies = [
     "torch==2.11.0",
     "sentence-transformers>=2.7.0",
     "transformers>=4.30.0",
+    # Inference server
+    "vllm==0.22.0",
     # API clients
     "openai>=1.0.0",
     "tenacity>=9.1.2",

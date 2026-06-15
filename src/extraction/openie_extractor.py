@@ -282,3 +282,7 @@ def main():
         logger.info("[extractor] Mode      : fresh run\n")
 
     run_extraction(questions, out_path, restart=args.restart)
+
+
+if __name__ == "__main__":
+    main()

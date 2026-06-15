@@ -146,3 +146,7 @@ def main():
     args = parser.parse_args()
 
     test_graph(Path(args.path), args.node, args.show_embedding)
+
+
+if __name__ == "__main__":
+    main()
