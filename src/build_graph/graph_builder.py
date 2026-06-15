@@ -535,3 +535,6 @@ def main():
 
     if args.save_json:
         save_graph_json(G, graph_path.with_suffix(".json"))
+
+if __name__ == "__main__":
+    main()
