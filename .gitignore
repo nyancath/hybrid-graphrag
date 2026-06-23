@@ -283,3 +283,6 @@ src/build_graph/htmlcov/
 
 # Custom Scripts
 src/build_graph/debug_data.py
+
+# AI tools
+.claude

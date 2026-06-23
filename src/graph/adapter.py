@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Hashable, Iterable, Protocol, runtime_checkable
+import numpy as np
 
 
 NodeId = Hashable
@@ -77,6 +78,7 @@ class GraphAdapter(Protocol):
     def get_ppr_score(self, node: NodeId) -> float: ...
     def contains_node(self, node: NodeId) -> bool: ...
     def nodes(self) -> Iterable[NodeId]: ...
+    def get_node_embedding(self, node: NodeId) -> np.ndarray | None: ...
 
 
 # ── Reference adapter: in-memory dictionary graph ────────────────────────────
@@ -101,6 +103,7 @@ class DictGraphAdapter:
     node_text: dict[NodeId, str] = field(default_factory=dict)
     ppr: dict[NodeId, float] = field(default_factory=dict)
     node_set: set[NodeId] | None = None
+    node_embeddings: dict[NodeId, np.ndarray] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Normalize the membership set. When unspecified, infer it from
@@ -147,6 +150,9 @@ class DictGraphAdapter:
     def nodes(self) -> Iterable[NodeId]:
         return iter(self.node_set)
 
+    def get_node_embedding(self, node: NodeId) -> np.ndarray | None:
+        return self.node_embeddings.get(node)
+
     # -- restriction (Phase 1 → Phase 2 hand-off) ---------------------------
 
     def restrict_to(
@@ -172,6 +178,7 @@ class DictGraphAdapter:
             node_text=self.node_text,
             ppr=ppr,
             node_set=node_set,
+            node_embeddings=self.node_embeddings,
         )
 
 
@@ -196,6 +203,7 @@ class NetworkXGraphAdapter:
         node_set: Iterable[NodeId] | None = None,
         relation_attr: str = "relation",
         text_attr: str = "text",
+        embedding_attr: str = "embedding",
     ):
         self.graph = graph
         self.ppr = ppr if ppr is not None else {}
@@ -203,6 +211,7 @@ class NetworkXGraphAdapter:
         self.node_set = set(node_set) if node_set is not None else set(graph.nodes())
         self.relation_attr = relation_attr
         self.text_attr = text_attr
+        self.embedding_attr = embedding_attr
 
     def _is_multi(self) -> bool:
         return bool(getattr(self.graph, "is_multigraph", lambda: False)())
@@ -243,6 +252,11 @@ class NetworkXGraphAdapter:
     def nodes(self) -> Iterable[NodeId]:
         return iter(self.node_set)
 
+    def get_node_embedding(self, node: NodeId) -> np.ndarray | None:
+        if not self.graph.has_node(node):
+            return None
+        return self.graph.nodes[node].get(self.embedding_attr)
+
     def restrict_to(
         self,
         nodes: Iterable[NodeId],
@@ -257,6 +271,7 @@ class NetworkXGraphAdapter:
             node_set=node_set,
             relation_attr=self.relation_attr,
             text_attr=self.text_attr,
+            embedding_attr=self.embedding_attr,
         )
 
 
