@@ -111,7 +111,12 @@ class VGBSConfig:
             parallel-edge twins. Defaults to `True`.
         keep_terminal_paths (bool, optional): Retain paths that can no longer be extended (no in-C_{k-1}
             out-neighbours, or every option is a revisit) so they compete for top-B slots at their current depth.
-            Disabling forces every output path to have depth = max_depth. Defaults to `True`.
+            Disabling forces every output path to have depth = max_depth. Defaults to `True`. Note that because
+            Eq. 10 sums *log* scores (each negative under a bounded S_total), shorter paths accumulate less
+            negative mass and naturally outscore longer chains — a length bias inherent to log-probability beam
+            search. With the default ``True``, 1-hop terminals can therefore displace 3-hop chains in the final
+            top-B; set to ``False`` to isolate vector guidance from path-length effects or to enforce
+            uniform-depth output.
         log_eps (float, optional): Floor passed to :func:`scoring.safe_log` so Eq. 10 stays finite when
             S_total → 0. Defaults to `1e-12`.
         min_seed_score (float, optional): Drop seeds whose PPR falls below this fraction of the max PPR in
