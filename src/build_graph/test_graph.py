@@ -11,13 +11,13 @@ Verifies that a built graph pickle:
 Usage
 -----
     # Basic stats + attribute checks on first 5 nodes/edges
-    test-graph.py --path data/hotpotqa/graph/graph_tuning.pkl
+    test-graph --path data/hotpotqa/graph/graph_tuning.pkl
 
     # Spot check a specific entity node
-    test-graph.py --path data/hotpotqa/graph/graph_tuning.pkl --node "Scott Derrickson"
+    test-graph --path data/hotpotqa/graph/graph_tuning.pkl --node "Scott Derrickson"
 
     # Also print the full embedding vector for the spot-checked node
-    test-graph.py --path data/hotpotqa/graph/graph_tuning.pkl --node "Scott Derrickson" --show-embedding
+    test-graph --path data/hotpotqa/graph/graph_tuning.pkl --node "Scott Derrickson" --show-embedding
 
 Arguments
 ---------
