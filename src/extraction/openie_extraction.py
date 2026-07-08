@@ -13,6 +13,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from src.settings import settings
 from src.logger import get_logger
 from src.prompts import openie_prompts
+from src.utils import strip_fences
 
 logger = get_logger(__name__)
 
@@ -76,7 +77,7 @@ def _parse_openie(raw: str) -> list[list[str]]:
     if not raw:
         logger.warning("[openie] WARNING: empty raw response")
         return []
-    raw = _strip_fences(raw)
+    raw = strip_fences(raw)
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as e:
@@ -169,17 +170,3 @@ def _normalize(text: str) -> str:
     text = text.replace('\u2018', ' ').replace('\u2019', ' ')
     text = text.replace('\u2013', ' ').replace('\u2014', ' ')
     return re.sub(r'[^\w\s]', ' ', text.lower()).strip()
-
-
-def _strip_fences(raw: str) -> str:
-    """
-    Removes markdown code fences from LLM output so the content can be parsed as JSON. 
-      
-    Args:
-        raw: raw string that may contain markdown code fences (```json ... ```)
-
-    Returns:
-        String with code fences removed and whitespace stripped.
-    """
-    raw = re.sub(r"```(?:json)?\s*", "", raw)
-    return raw.strip()

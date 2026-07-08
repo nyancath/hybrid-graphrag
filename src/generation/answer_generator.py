@@ -21,7 +21,6 @@ chains.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from typing import Hashable
 
@@ -33,6 +32,7 @@ from src.logger import get_logger
 from src.prompts import answer_prompts
 from src.clients.extractor import get_extractor_client
 from src.retriever import HybridResult
+from src.utils import strip_fences
 
 logger = get_logger(__name__)
 
@@ -174,7 +174,7 @@ def _parse_answer(raw: str) -> tuple[str, str]:
     if not raw:
         logger.warning("[answer-gen] WARNING: empty raw response")
         return FALLBACK_ANSWER, ""
-    cleaned = _strip_fences(raw)
+    cleaned = strip_fences(raw)
     try:
         data = json.loads(cleaned)
     except json.JSONDecodeError as e:
@@ -187,12 +187,6 @@ def _parse_answer(raw: str) -> tuple[str, str]:
     answer = str(data.get("answer", "") or "").strip() or FALLBACK_ANSWER
     rationale = str(data.get("rationale", "") or "").strip()
     return answer, rationale
-
-
-def _strip_fences(raw: str) -> str:
-    """Remove markdown code fences so the content parses as JSON."""
-    raw = re.sub(r"```(?:json)?\s*", "", raw)
-    return raw.strip()
 
 
 __all__ = ["AnswerResult", "FALLBACK_ANSWER", "generate_answer"]
