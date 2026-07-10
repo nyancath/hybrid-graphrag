@@ -21,7 +21,7 @@ Do not include information where the supporting evidence for it is not provided.
 ---Target response length and format---
 
 A JSON object of the form {"answer": "<concise answer>", "rationale": "<one or two short sentences>"}.
-Keep the answer as short as possible — a single entity, phrase, number, or "yes"/"no" — as expected for HotpotQA.\
+Keep the answer as short as possible — a single entity, phrase, number, or "yes"/"no".\
 
 Add sections and commentary to the response as appropriate for the length and format.
 """
