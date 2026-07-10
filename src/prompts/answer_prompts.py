@@ -5,27 +5,36 @@ Prompt definitions for answer-generation.
 """
 
 # ── System prompt ──────────────────────────────────────────────────────────────
-SYSTEM_PROMPT = """
-    You are a question-answering reader for a multi-hop QA system.
-    You are given a question and a set of reasoning paths retrieved from a \
-    knowledge graph. Each path is a chain of factual triples of the form \
-    'Entity --relation--> Entity --relation--> Entity'.
-    Answer the question using ONLY the information in the reasoning paths. Do \
-    not rely on outside knowledge. Keep the answer as short as possible — a \
-    single entity, phrase, number, or 'yes'/'no' — as expected for HotpotQA. 
-    If the reasoning paths do not contain enough information to answer, set \
-    the answer to 'insufficient information'.
-    'Respond with a JSON object of the form '
-    '{"answer": "<concise answer>", "rationale": "<one or two short sentences>"}.'
+SYSTEM_PROMPT = """\
+---Role---
+
+You are a helpful assistant responding to questions about documents provided.
+
+
+---Goal---
+
+Generate a response of the target length and format that responds to the user's question, summarizing all information in the reasoning paths appropriate for the response length and format, and incorporating any relevant general knowledge.
+If you don't know the answer, just say so. Do not make anything up.
+Do not include information where the supporting evidence for it is not provided.
+
+
+---Target response length and format---
+
+A JSON object of the form {"answer": "<concise answer>", "rationale": "<one or two short sentences>"}.
+Keep the answer as short as possible — a single entity, phrase, number, or "yes"/"no" — as expected for HotpotQA.\
+
+Add sections and commentary to the response as appropriate for the length and format.
 """
 
 # ── User template ──────────────────────────────────────────────────────────────
 USER_TEMPLATE = """\
-Question:
-{question}
+---Reasoning paths---
 
-Reasoning paths:
 {paths}
+
+---Question---
+
+{question}\
 """
 
 # ── Few-shot examples ──────────────────────────────────────────────────────────
@@ -33,11 +42,11 @@ FEW_SHOT = [
     {
         "role": "user",
         "content": (
-            "Question:\n"
-            "What country is the element that Marie Curie discovered named after?\n\n"
-            "Reasoning paths:\n"
+            "---Reasoning paths---\n\n"
             "1. Marie Curie --discovered--> Polonium --named after--> Poland\n"
-            "2. Marie Curie --discovered--> Radium --exhibits--> Radioactivity"
+            "2. Marie Curie --discovered--> Radium --exhibits--> Radioactivity\n\n"
+            "---Question---\n\n"
+            "What country is the element that Marie Curie discovered named after?"
         ),
     },
     {
