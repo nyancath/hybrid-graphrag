@@ -141,6 +141,7 @@ def run_generation(
                 logger.warning(f"[answer-gen] {qid}: {type(e).__name__}: {e}")
                 continue
 
+            raw_paths = result.paths if top_b is None else result.paths[:top_b]
             record = {
                 "qid": qid,
                 "question": question,
@@ -152,6 +153,7 @@ def run_generation(
                 "seeds": [str(s) for s in result.phase1.seeds],
                 "num_paths": len(ans.paths_rendered),
                 "paths": ans.paths_rendered,
+                "path_nodes": [list(p.nodes) for p in raw_paths],
                 "stats": result.stats,
             }
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
