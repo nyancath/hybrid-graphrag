@@ -10,7 +10,6 @@ the seed set S.
 """
 
 import json
-import re
 
 from openai import OpenAI
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -18,6 +17,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from src.settings import settings
 from src.logger import get_logger
 from src.prompts import query_keyword_prompts
+from src.utils import strip_fences
 
 logger = get_logger(__name__)
 
@@ -69,7 +69,7 @@ def _parse_keywords(raw: str) -> list[str]:
     if not raw:
         logger.warning("[query-keywords] WARNING: empty raw response")
         return []
-    raw = _strip_fences(raw)
+    raw = strip_fences(raw)
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as e:
@@ -104,16 +104,3 @@ def _dedupe(items: list[str]) -> list[str]:
             seen.add(key)
             out.append(item)
     return out
-
-
-def _strip_fences(raw: str) -> str:
-    """Remove markdown code fences so the content can be parsed as JSON.
-
-    Args:
-        raw: raw string that may contain markdown code fences (```json ... ```).
-
-    Returns:
-        String with code fences removed and whitespace stripped.
-    """
-    raw = re.sub(r"```(?:json)?\s*", "", raw)
-    return raw.strip()
