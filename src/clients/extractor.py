@@ -1,15 +1,26 @@
-from openai import OpenAI
+from openai import OpenAI, AzureOpenAI
 from src.settings import settings
 
 
-def get_extractor_client() -> OpenAI:
+def get_openai_client() -> OpenAI:
     """
-    Get an OpenAI client configured for Ollama.
-    
-    The API key is set to "ollama" as a placeholder, since Ollama does not 
-    require an actual API key but the OpenAI client requires this parameter.
-    
+    Build an OpenAI client for a local or hosted OpenAI endpoint.
+
     Returns:
-        OpenAI: A configured OpenAI client instance pointing to the Ollama server.
+        OpenAI: A client pointed at ``LLM_BASE_URL``.
     """
-    return OpenAI(base_url=settings.llm_base_url, api_key="ollama")
+    return OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key)
+
+
+def get_azure_client() -> AzureOpenAI:
+    """
+    Build an AzureOpenAI client for an Azure OpenAI endpoint.
+
+    Returns:
+        AzureOpenAI: A client pointed at ``LLM_BASE_URL``.
+    """
+    return AzureOpenAI(
+        azure_endpoint=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+        api_version=settings.azure_openai_api_version,
+    )
