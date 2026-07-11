@@ -12,7 +12,7 @@ def get_openai_client() -> OpenAI:
     return OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key)
 
 
-def get_azure_client() -> AzureOpenAI:
+def get_azure_openai_client() -> AzureOpenAI:
     """
     Build an AzureOpenAI client for an Azure OpenAI endpoint.
 

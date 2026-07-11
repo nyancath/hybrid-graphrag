@@ -53,7 +53,7 @@ from src.loaders.hotpotqa_loader import load_questions
 from src.build_graph.graph_builder import load_graph
 from src.graph import NetworkXGraphAdapter
 from src.clients.embedder import get_embedder
-from src.clients.extractor import get_extractor_client
+from src.clients.llm import get_openai_client
 from src.seeds import SeedConfig, SeedRetriever
 from src.retriever import HybridRetriever
 from src.generation.answer_generator import generate_answer
@@ -123,7 +123,7 @@ def run_generation(
     if done:
         logger.info(f"[answer-gen] Resuming — {len(done)} question(s) already done")
 
-    client = get_extractor_client()
+    client = get_openai_client()
 
     mode = "a" if out_path.exists() else "w"
     # buffering=1 → line-buffered; Ctrl+C never tears a record.
