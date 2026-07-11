@@ -31,7 +31,8 @@ def extract_query_keywords(query: str, client: OpenAI) -> list[str]:
 
     Args:
         query: the natural-language question Q.
-        client: OpenAI-compatible client pointed at the LLM endpoint.
+        client: OpenAI-compatible client pointed at the LLM endpoint. An Azure
+            client carries its own deployment, which overrides ``model``.
 
     Returns:
         Ordered, de-duplicated list of keyword strings. Empty list if the LLM

@@ -41,7 +41,7 @@ from src.loaders.hotpotqa_loader import load_questions
 from src.extraction.ner_extractor import extract_ner
 from src.extraction.openie_extraction import extract_openie, filter_hallucinated_triples
 from src.settings import settings
-from src.clients.extractor import get_extractor_client
+from src.clients.llm import get_openai_client
 from src.logger import get_logger
 
 logger = get_logger(__name__)
@@ -155,7 +155,7 @@ def run_extraction(samples: list[dict], out_path: Path, *, restart: bool = False
         logger.info(f"[extractor] Resuming: {len(done):,} sentence-records already on disk.")
 
     mode   = "a" if out_path.exists() else "w"
-    client = get_extractor_client()
+    client = get_openai_client()
 
     written_now = 0   # new records this session, with at least one surviving triple
     empty_now   = 0   # new records this session, with [] after hallucination filter (checkpointed)

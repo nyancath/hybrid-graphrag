@@ -29,7 +29,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from src.settings import settings
 from src.logger import get_logger
 from src.prompts import answer_prompts
-from src.clients.extractor import get_extractor_client
+from src.clients.llm import get_openai_client
 from src.retriever import HybridResult
 
 logger = get_logger(__name__)
@@ -85,7 +85,7 @@ def generate_answer(
             beam width B). Defaults to `None`.
         client (OpenAI | None, optional): OpenAI-compatible chat client. When
             ``None``, the project client is built via
-            :func:`src.clients.extractor.get_extractor_client`. Inject a stub for
+            :func:`src.clients.llm.get_openai_client`. Inject a stub for
             offline use. Defaults to `None`.
 
     Returns:
@@ -106,7 +106,7 @@ def generate_answer(
             raw="",
         )
 
-    client = client or get_extractor_client()
+    client = client or get_openai_client()
     paths_block = _serialize_paths(paths_rendered)
     raw = _complete(query, paths_block, client)
     answer, rationale = _parse_answer(raw)
