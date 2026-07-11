@@ -1,7 +1,7 @@
 """
 run_eval.py
 ===========
-CLI entry point for computing Precision@K over an answers JSONL file.
+CLI entry point for computing retrieval Precision over an answers JSONL file.
 
 Usage:
     evaluate --answers data/hotpotqa/answers/answers_tuning.jsonl \\
@@ -9,7 +9,6 @@ Usage:
 
     evaluate --answers answers_tuning.jsonl \\
              --graph   graph_tuning.pkl \\
-             --ks 1 3 5 \\
              --output  results.json
 """
 
@@ -18,7 +17,7 @@ import json
 from pathlib import Path
 
 from src.build_graph.graph_builder import load_graph
-from src.evaluation.precision_at_k import compute_stats
+from evaluation.precision import compute_stats
 from src.logger import get_logger
 
 logger = get_logger(__name__)
@@ -38,24 +37,24 @@ def _load_jsonl(path: Path) -> list[dict]:
     return records
 
 
-def _print_table(stats: dict, ks: list[int]) -> None:
+def _print_table(stats: dict) -> None:
     types = sorted(stats["by_type"].keys())
+    overall = stats["overall"]
 
-    header = "| K | Overall | " + " | ".join(t.capitalize() for t in types) + " |"
-    sep = "|---|---------|" + "---------|" * len(types)
+    header = "| Metric    | Overall | " + " | ".join(t.capitalize() for t in types) + " |"
+    sep    = "|-----------|---------|" + "---------|" * len(types)
+    by_type_cells = " | ".join(f"{stats['by_type'][t]:.3f}" for t in types)
+    row    = f"| Precision | {overall:.3f}   | {by_type_cells} |"
+
     print(header)
     print(sep)
-    for k in ks:
-        overall = stats["overall"][k]
-        by_type_cells = " | ".join(
-            f"{stats['by_type'][t][k]:.3f}" for t in types
-        )
-        print(f"| {k} | {overall:.3f}   | {by_type_cells} |")
+    print(row)
+    print(f"\nn = {stats['n']} questions")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Evaluate Precision@K for hybrid-graphrag retrieval."
+        description="Evaluate retrieval Precision for hybrid-graphrag."
     )
     parser.add_argument(
         "--answers",
@@ -68,13 +67,6 @@ def main() -> None:
         required=True,
         type=Path,
         help="Path to the graph pickle used during retrieval.",
-    )
-    parser.add_argument(
-        "--ks",
-        nargs="+",
-        type=int,
-        default=[1, 3, 5],
-        help="K values for Precision@K (default: 1 3 5).",
     )
     parser.add_argument(
         "--output",
@@ -103,11 +95,10 @@ def main() -> None:
             "re-run generate-answers to add this field."
         )
 
-    ks = tuple(sorted(set(args.ks)))
-    stats = compute_stats(records, G, ks=ks)
+    stats = compute_stats(records, G)
 
-    print(f"\nPrecision@K — {len(records)} questions\n")
-    _print_table(stats, list(ks))
+    print(f"\nRetrieval Precision — {len(records)} questions\n")
+    _print_table(stats)
 
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

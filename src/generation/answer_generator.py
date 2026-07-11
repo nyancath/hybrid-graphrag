@@ -20,7 +20,6 @@ chains.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from typing import Hashable
 
@@ -32,7 +31,6 @@ from src.logger import get_logger
 from src.prompts import answer_prompts
 from src.clients.extractor import get_extractor_client
 from src.retriever import HybridResult
-from src.utils import strip_fences
 
 logger = get_logger(__name__)
 
@@ -153,40 +151,25 @@ def _complete(question: str, paths_block: str, client: OpenAI) -> str:
             },
         ],
         temperature=0,
-        max_tokens=1024,
-        response_format={"type": "json_object"},
+        max_tokens=2048,
     )
     return (response.choices[0].message.content or "").strip()
 
 
 def _parse_answer(raw: str) -> tuple[str, str]:
-    """Parse the LLM's JSON answer into ``(answer, rationale)``.
-
-    Handles markdown fences, empty responses, and malformed JSON gracefully,
-    falling back to ``FALLBACK_ANSWER`` on any parse failure.
+    """Return the LLM's free-form response as the answer.
 
     Args:
-        raw: raw string response from the LLM.
+        raw: raw markdown response from the LLM.
 
     Returns:
-        Tuple of ``(answer, rationale)``; both are stripped strings.
+        Tuple of ``(answer, rationale)`` where rationale is always empty
+        (the full reasoning is embedded in the answer text).
     """
     if not raw:
         logger.warning("[answer-gen] WARNING: empty raw response")
         return FALLBACK_ANSWER, ""
-    cleaned = strip_fences(raw)
-    try:
-        data = json.loads(cleaned)
-    except json.JSONDecodeError as e:
-        logger.warning(f"[answer-gen] JSON parse failed: {e}")
-        logger.warning(f"[answer-gen] Raw was: {repr(cleaned[:300])}")
-        return FALLBACK_ANSWER, ""
-    if not isinstance(data, dict):
-        logger.warning(f"[answer-gen] unexpected JSON shape: {repr(cleaned[:300])}")
-        return FALLBACK_ANSWER, ""
-    answer = str(data.get("answer", "") or "").strip() or FALLBACK_ANSWER
-    rationale = str(data.get("rationale", "") or "").strip()
-    return answer, rationale
+    return raw, ""
 
 
 __all__ = ["AnswerResult", "FALLBACK_ANSWER", "generate_answer"]

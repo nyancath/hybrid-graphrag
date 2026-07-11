@@ -8,7 +8,7 @@ Prompt definitions for answer-generation.
 SYSTEM_PROMPT = """\
 ---Role---
 
-You are a helpful assistant responding to questions about documents provided.
+You are a helpful assistant responding to questions about data in the reasoning paths provided.
 
 
 ---Goal---
@@ -20,10 +20,7 @@ Do not include information where the supporting evidence for it is not provided.
 
 ---Target response length and format---
 
-A JSON object of the form {"answer": "<concise answer>", "rationale": "<one or two short sentences>"}.
-Keep the answer as short as possible — a single entity, phrase, number, or "yes"/"no".\
-
-Add sections and commentary to the response as appropriate for the length and format.
+Paragraphs. Add sections and commentary to the response as appropriate for the length and format. Style the response in markdown.\
 """
 
 # ── User template ──────────────────────────────────────────────────────────────
@@ -52,8 +49,13 @@ FEW_SHOT = [
     {
         "role": "assistant",
         "content": (
-            '{"answer": "Poland", "rationale": "Marie Curie discovered polonium, '
-            'which is named after Poland."}'
+            "## Marie Curie's Discovery and Its National Connection\n\n"
+            "Marie Curie discovered **Polonium**, an element she named in honor of her homeland. "
+            "Polonium is named after **Poland**, reflecting Curie's deep patriotic connection to "
+            "her country of origin at a time when Poland was not recognized as an independent nation.\n\n"
+            "Curie also discovered **Radium**, another radioactive element, which exhibits "
+            "strong radioactivity. Both discoveries were groundbreaking contributions to the "
+            "field of nuclear physics and chemistry."
         ),
     },
 ]
