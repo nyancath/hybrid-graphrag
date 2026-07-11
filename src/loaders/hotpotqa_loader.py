@@ -61,7 +61,7 @@ def download_hotpotqa(raw_dir: Path, force: bool = False) -> list[dict]:
 
     raw_dir.mkdir(parents=True, exist_ok=True)
     with open(raw_path, "w", encoding="utf-8") as f:
-        json.dump(samples, f, indent=2)
+        json.dump(samples, f, indent=2, ensure_ascii=False)
 
     logger.info(f"[loader] Saved {len(samples)} samples to {raw_path}")
     return samples
@@ -126,7 +126,7 @@ def save_processed(
             logger.info(f"[loader] {filename} already exists, skipping. Use --force to overwrite.")
             continue
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
+            json.dump(data, f, indent=2, ensure_ascii=False)
         logger.info(f"[loader] Saved {len(data)} entries -> {path}")
 
 
