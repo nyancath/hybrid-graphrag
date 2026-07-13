@@ -194,10 +194,10 @@ def _build_default_extractor() -> KeywordExtractor:
     Returns:
         KeywordExtractor: a ``query -> list[str]`` callable.
     """
-    from src.clients.extractor import get_extractor_client
+    from src.clients.llm import get_azure_openai_client
     from src.extraction.query_keyword_extractor import extract_query_keywords
 
-    client = get_extractor_client()
+    client = get_azure_openai_client()
     return lambda query: extract_query_keywords(query, client)
 
 
