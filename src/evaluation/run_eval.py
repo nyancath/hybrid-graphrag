@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 from src.build_graph.graph_builder import load_graph
-from evaluation.precision import compute_stats
+from .precision import compute_stats
 from src.logger import get_logger
 
 logger = get_logger(__name__)
