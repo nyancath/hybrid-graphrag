@@ -217,18 +217,35 @@ class NetworkXGraphAdapter:
         return bool(getattr(self.graph, "is_multigraph", lambda: False)())
 
     def get_neighbors(self, node: NodeId) -> Iterable[EdgeView]:
+        """Yield out- *and* in-edges, making traversal effectively undirected.
+
+        An OpenIE triple store is directed by construction, but that direction reflects surface phrasing, not
+        reachability: ``Animorphs --is told in--> first person`` makes ``first person`` a sink. Following
+        out-edges only turns every tail-only node into a dead end — ~64% of nodes on the HotpotQA graph — which
+        collapses PPR onto the teleport vector and leaves VGBS nothing to walk. In-edges are yielded reversed,
+        tagged ``(inverse)`` so a rendered chain stays truthful about which way the original triple pointed.
+        """
         g = self.graph
         if not g.has_node(node):
             return
         members = self.node_set
+        rel = self.relation_attr
         if self._is_multi():
             for _, tgt, key, data in g.out_edges(node, keys=True, data=True):
                 if tgt in members:
-                    yield EdgeView(node, tgt, str(data.get(self.relation_attr, "")), edge_id=key)
+                    yield EdgeView(node, tgt, str(data.get(rel, "")), edge_id=key)
+            for src, _, key, data in g.in_edges(node, keys=True, data=True):
+                if src in members:
+                    yield EdgeView(node, src, f"{data.get(rel, '')} (inverse)",
+                                   edge_id=key, metadata={"inverse": True})
         else:
             for _, tgt, data in g.out_edges(node, data=True):
                 if tgt in members:
-                    yield EdgeView(node, tgt, str(data.get(self.relation_attr, "")))
+                    yield EdgeView(node, tgt, str(data.get(rel, "")))
+            for src, _, data in g.in_edges(node, data=True):
+                if src in members:
+                    yield EdgeView(node, src, f"{data.get(rel, '')} (inverse)",
+                                   metadata={"inverse": True})
 
     def get_edge(self, source: NodeId, target: NodeId) -> Iterable[EdgeView]:
         for e in self.get_neighbors(source):
