@@ -13,17 +13,21 @@ For each candidate subgraph C_k = {N_(1), …, N_(k)} sorted by π* descending:
 
 Dual-condition termination:
 
-    Entropy Spike      : ΔH_k > θ_noise        — drift into noisy tail
+    Entropy Plateau    : ΔH_k < θ_noise        — node k adds negligible entropy ⇒ we've reached the noisy tail
     Mass Saturation    : P_k ≥ τ_sat           — most signal captured
 
 When either trigger fires, the retained subgraph is C_{k-1} — the sub-graph from *one step before* the trigger, per
 the paper.
 
-Why "min_subgraph_size"?
------------------------
-H(C_1) = 0 trivially (one outcome with probability 1), so H(C_2) is almost always > θ_noise simply by going from
-"no entropy" to "any entropy". The paper does not mention this corner case; we expose ``min_subgraph_size`` to skip
-the trigger check until enough nodes have accumulated for ΔH_k to be meaningful.
+Why fire on a *plateau* and not a spike?
+---------------------------------------
+On the cumulative, locally-renormalized distribution, entropy grows while comparable-mass *signal* nodes are added
+(large ΔH_k) and flattens once low-mass *tail* nodes arrive (ΔH_k → 0). So the transition into the noise tail shows up
+as ΔH_k collapsing below θ_noise, not spiking above it. Firing on ΔH_k > θ (a literal "spike") stops at the very first
+step — H(C_1)=0 makes ΔH_2 ≈ H(C_2) large for any content — and degenerately keeps a single node. The plateau test
+also removes that H(C_1)=0 corner case for free: at k=2 ΔH is large, so expansion correctly continues.
+
+``min_subgraph_size`` is retained only as a floor on |C_{k-1}| before either trigger may fire.
 """
 
 from __future__ import annotations
@@ -99,9 +103,14 @@ def entropy_cutoff(
 
         if k >= max(min_subgraph_size, 2):
             dH = H_k - prev_H
-            if dH > theta_noise:
+            # Marginal entropy gain collapses once node k lands in the flat,
+            # low-mass noise tail: adding it barely moves the renormalized
+            # distribution. Signal nodes (comparable mass) produce large ΔH;
+            # tail nodes produce ~0. So we stop when growth *plateaus*, not when
+            # it spikes — retaining C_{k-1}, the core just before the tail.
+            if dH < theta_noise:
                 cutoff_k = k
-                reason   = "entropy_spike"
+                reason   = "entropy_plateau"
                 break
             if P_k >= tau_sat:
                 cutoff_k = k
