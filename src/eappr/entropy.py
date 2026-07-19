@@ -13,17 +13,24 @@ For each candidate subgraph C_k = {N_(1), …, N_(k)} sorted by π* descending:
 
 Dual-condition termination:
 
-    Entropy Spike      : ΔH_k > θ_noise        — drift into noisy tail
+    Entropy Plateau    : ΔH_k < θ_noise        — node k adds negligible entropy ⇒ we've reached the noisy tail
     Mass Saturation    : P_k ≥ τ_sat           — most signal captured
 
 When either trigger fires, the retained subgraph is C_{k-1} — the sub-graph from *one step before* the trigger, per
 the paper.
 
-Why "min_subgraph_size"?
------------------------
-H(C_1) = 0 trivially (one outcome with probability 1), so H(C_2) is almost always > θ_noise simply by going from
-"no entropy" to "any entropy". The paper does not mention this corner case; we expose ``min_subgraph_size`` to skip
-the trigger check until enough nodes have accumulated for ΔH_k to be meaningful.
+Why fire on a *plateau* and not a spike?
+---------------------------------------
+On the cumulative, locally-renormalized distribution, entropy grows while comparable-mass *signal* nodes are added
+(large ΔH_k) and flattens once low-mass *tail* nodes arrive (ΔH_k → 0). So the transition into the noise tail shows up
+as ΔH_k collapsing below θ_noise, not spiking above it. Firing on ΔH_k > θ (a literal "spike") stops at the very first
+step — H(C_1)=0 makes ΔH_2 ≈ H(C_2) large for any content — and degenerately keeps a single node. The plateau test
+also removes that H(C_1)=0 corner case for free: at k=2 ΔH is large, so expansion correctly continues.
+
+``min_subgraph_size`` is a floor on |C_{k-1}|, kept only for one degenerate case the plateau test cannot
+see: when the top node holds nearly all the mass (π* ≈ [0.97, 0.01, …]), ΔH_2 is already below θ_noise and
+the rule fires at k=2, retaining a single node. It is a guard, not a pruning policy — raising it turns this
+into the fixed-k cutoff that adaptive pruning exists to replace.
 """
 
 from __future__ import annotations
@@ -59,11 +66,13 @@ def entropy_cutoff(
 
     Args:
         ppr (dict[NodeId, float]): Full π* over V from :func:`ppr.compute_ppr`.
-        theta_noise (float, optional): Entropy-spike threshold (paper symbol θ_noise). Defaults to `0.10`.
+        theta_noise (float, optional): Entropy-plateau threshold (paper symbol θ_noise). Defaults to `0.10`.
         tau_sat (float, optional): Mass-saturation threshold (paper symbol τ_sat). Defaults to `0.85`.
-        min_subgraph_size (int, optional): Minimum size gate for |C_{k-1}| before termination triggers can fire.
-            Trigger checks are suppressed for k < min_subgraph_size. If min_subgraph_size exceeds the total
-            number of nodes, all nodes are returned. Defaults to `2`.
+        min_subgraph_size (int, optional): Floor on |C_{k-1}|. Because a trigger firing at k retains k-1
+            nodes, checks are suppressed for k <= min_subgraph_size. Keep this small: it guards the
+            degenerate case described in the module docstring, not the pruning policy, and a large floor
+            reintroduces the fixed-k cutoff this method exists to replace. If it exceeds the node count,
+            all nodes are returned. Defaults to `2`.
 
     Returns:
         EntropyCutoffResult: The cutoff result with the retained subgraph, local PPR, and trace data.
@@ -97,11 +106,18 @@ def entropy_cutoff(
         entropy_trace.append(H_k)
         mass_trace.append(P_k)
 
-        if k >= max(min_subgraph_size, 2):
+        # k > floor, not k >= floor: firing at k retains C_{k-1}, so the gate must clear the floor
+        # by one for |C_{k-1}| >= min_subgraph_size to actually hold.
+        if k > max(min_subgraph_size, 1):
             dH = H_k - prev_H
-            if dH > theta_noise:
+            # Marginal entropy gain collapses once node k lands in the flat,
+            # low-mass noise tail: adding it barely moves the renormalized
+            # distribution. Signal nodes (comparable mass) produce large ΔH;
+            # tail nodes produce ~0. So we stop when growth *plateaus*, not when
+            # it spikes — retaining C_{k-1}, the core just before the tail.
+            if dH < theta_noise:
                 cutoff_k = k
-                reason   = "entropy_spike"
+                reason   = "entropy_plateau"
                 break
             if P_k >= tau_sat:
                 cutoff_k = k
