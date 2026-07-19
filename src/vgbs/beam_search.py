@@ -126,8 +126,8 @@ class VGBSConfig:
             highest normalized PPR rather than all of S. Defaults to `True`.
     """
 
-    beam_width: int = 5
-    max_depth: int = 3
+    beam_width: int = 20
+    max_depth: int = 5
     gamma: float = 0.7
     cosine_unit: CosineUnitStrategy = "shift"
     ppr_normalization: PPRNormMethod = "sum"
