@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # LLM_API_KEY
     llm_api_key: str = "ollama"
 
+    # JUDGE_MODEL 
+    judge_model: str = "gpt-4o-mini"
+
     # AZURE_OPENAI_ENDPOINT
     azure_openai_endpoint: str = ""
 
